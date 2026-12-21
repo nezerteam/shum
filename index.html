@@ -646,7 +646,7 @@ function bindPlayer(k){
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
         const picked=P.userPicked; P.userPicked=false;
         const repeat=P.waveSet&&!picked&&m.title&&recentArtists(3,m.id===S.recent[0]).has(akey(m.id));
-        if((isJunk(m)||repeat)&&m.dur&&ids.length&&ix<ids.length-1&&autoSkipRun<4){ autoSkipRun++; dbg('set: skip '+(repeat?'repeated artist':'junk')+' by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
+        if((isJunk(m)||repeat)&&m.dur&&ids.length&&ix<ids.length-1&&autoSkipRun<7){ autoSkipRun++; dbg('set: skip '+(repeat?'repeated artist':'junk')+' by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
         else autoSkipRun=0;
         if(m.id!==P.id){ reanchor(); P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
         loadLyrics(); clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
@@ -684,6 +684,7 @@ function setNext(){ // the track to play after the current one
   const ra=recentArtists(4), rec=new Set(S.recent.slice(0,30));
   if(Math.random()<.45){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0) return o }   // often jump to another list
   let cand=[]; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))&&!rec.has(t)) cand.push(j) });
+  const roomy=cand.filter(j=>j<ids.length-4); if(roomy.length) cand=roomy;
   if(!cand.length){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0&&!ra.has(akey(setIds(o.url)[o.j]))) return o; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))) cand.push(j) }) }
   if(cand.length){ const w=cand.map(j=>Math.sqrt(trackWeight(ids[j]))); let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let k=0;k<cand.length;k++){ r-=w[k]; if(r<=0) return {url:P.setUrl,j:cand[k]} } return {url:P.setUrl,j:cand[cand.length-1]} }
   return pickWaveSet(P.waveRegion)||(()=>{ for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null })();
@@ -730,17 +731,22 @@ function playSet(url,index,from,wave){
   clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; dbg('set silent'); P.switching=false; unlocked=false; paintPlay() },7000);
 }
 function pickWaveSet(region){
-  const sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region,solo:x.kind==='user'})),...(S.stationSets||[]).filter(x=>x.all)]
+  let sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region,solo:x.kind==='user'})),...(S.stationSets||[]).filter(x=>x.all)]
     .filter(x=>!region||x.region===region)
-    .map(x=>({...x,ok:x.all.filter(i=>!isJunk(S.tracks[i]))})).filter(x=>x.ok.length>=3);
+    .map(x=>({...x,ok:x.all.filter(i=>!isJunk(S.tracks[i]))})).filter(x=>x.ok.length>=3)
+    .map(x=>{ const c={}; let named=0; x.ok.forEach(i=>{ const m=S.tracks[i]; if(m&&m.title){ named++; const k=akey(i); c[k]=(c[k]||0)+1 } });
+      const top=named?Math.max(...Object.values(c))/named:1, kinds=Object.keys(c).length; return {...x,solo:x.solo||top>.5||kinds<4} });
   if(!sets.length) return null;
+  if(sets.some(x=>!x.solo)){ const mixedOnly=sets.filter(x=>!x.solo); sets.length=0; sets.push(...mixedOnly) }
   const recent=new Set(S.recent.slice(0,25)); if(P.id) recent.add(P.id);
   const ra=recentArtists(4), mixed=sets.some(x=>!x.solo);
+  if(!mixed) dbg('wave: only one-artist lists available');
   const sw=sets.map(x=>{ const ws=x.ok.map(trackWeight).sort((a,b)=>b-a).slice(0,6); let v=ws.reduce((a,b)=>a+b,0)/ws.length; if(x.url===P.setUrl) v*=.3;
     if(x.solo&&mixed) v*=.25;                                   // one-artist profiles rarely in the wave
     const fresh=x.ok.filter(i=>!ra.has(akey(i))).length/x.ok.length; v*=.15+fresh; return Math.sqrt(v) });
   let r=Math.random()*sw.reduce((a,b)=>a+b,0), set=sets[sets.length-1]; for(let k=0;k<sets.length;k++){ r-=sw[k]; if(r<=0){ set=sets[k]; break } }
-  let cand=set.ok.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!ra.has(akey(i))&&i!==P.id); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)); const pool2=cand.length?cand:set.ok, tw=pool2.map(trackWeight);
+  const early=set.ok.filter(i=>set.all.indexOf(i)<Math.max(3,set.all.length*.6));
+  let cand=early.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!ra.has(akey(i))&&i!==P.id); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)); const pool2=cand.length?cand:set.ok, tw=pool2.map(trackWeight);
   const tw2=tw.map(Math.sqrt); let r2=Math.random()*tw2.reduce((a,b)=>a+b,0), pick=pool2[0]; for(let k=0;k<pool2.length;k++){ r2-=tw2[k]; if(r2<=0){ pick=pool2[k]; break } }
   return {url:set.url,j:set.all.indexOf(pick),title:set.title};
 }
@@ -802,9 +808,15 @@ function toggle(){
   userAct=Date.now(); clearTimeout(startT);
   if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
 }
+function isSoloList(url){ const ids=setIds(url).filter(i=>{const m=S.tracks[i]; return m&&m.title&&!isJunk(m)}); if(ids.length<3) return true;
+  const c={}; ids.forEach(i=>{const k=akey(i); c[k]=(c[k]||0)+1}); return Math.max(...Object.values(c))/ids.length>.5||Object.keys(c).length<4 }
 function armWave(){
-  if(W||P.id||!hasSC()) return;
-  const ws=pickWaveSet(); if(ws&&ws.j>=0){ const ids=setIds(ws.url); P.mode='set'; P.waveSet=true; P.setUrl=ws.url; P.setIdx=ws.j; P.setNextKey=null; P.id=ids[ws.j]; P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
+  if(!hasSC()) return;
+  const rearm=P.armed&&!P.playing&&P.mode==='set'&&P.waveSet&&!P.waveRegion&&isSoloList(P.setUrl);   // armed with a one-artist list: swap for a mixed one
+  if(!rearm&&(W||P.id)) return;
+  const ws=pickWaveSet(); if(rearm&&(!ws||isSoloList(ws.url))) return;
+  if(rearm) dbg('re-arm wave with a mixed list');
+  if(ws&&ws.j>=0){ const ids=setIds(ws.url); P.mode='set'; P.waveSet=true; P.setUrl=ws.url; P.setIdx=ws.j; P.setNextKey=null; P.id=ids[ws.j]; P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
     loadSetInto(act,ws.url,ws.j,false); W=PL[act].W; paintTrack(); paintPlay(); paintModes(); return }
   const id=pickWave(); if(!id) return;
   P.mode='wave'; P.queue=[id]; P.idx=0; P.id=String(id); P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
@@ -962,10 +974,17 @@ function maybeStation(seed,force){
   const rg=P.mode==='set'?setRegion(P.setUrl):null;
   if(stationFlip||!m.uid) addStation('https://soundcloud.com/discover/sets/track-stations:'+seed,rg); else artistStation(m.uid,rg);
 }
+function ensureStations(region){
+  const have=(S.stationSets||[]).filter(x=>!region||x.region===region).length; if(have>=6) return;
+  S.sources.filter(x=>x.kind==='user'&&x.status==='ok'&&(!region||x.region===region)).slice(0,8).forEach(src=>{
+    const c={}; src.ids.forEach(i=>{ const u=(S.tracks[i]||{}).uid; if(u) c[u]=(c[u]||0)+1 }); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+    if(top) artistStation(top,src.region) });
+}
 function startWave(quiet,region){
   if(region===undefined) region=P.waveRegion||null;
   const all=pool();
   if(!all.length){ toast('Волне пока не из чего выбирать. Вставь во вкладке «Поиск» ссылку на плейлист SoundCloud.',5200); switchTab('find'); return }
+  ensureStations(region);
   const ws=pickWaveSet(region);
   if(ws&&ws.j>=0){ maybeStation(P.id||S.likes[0],true); playSet(ws.url,ws.j,region==='kz'?'Волна: Казахстан':'Моя волна',true); P.waveRegion=region; paintModes(); return }
   if(region){ toast('Казахстанские треки ещё подгружаются. Попробуй через минуту.',3500); return }
@@ -1324,7 +1343,7 @@ function seedStarter(){ applyRegions();
   STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1,region:x.r||'ru'}) }); applyRegions();
   save(); renderLists();
 }
-function scanPending(){ S.sources.filter(s=>s.status==='scan'||(s.status==='ok'&&s.kind!=='track'&&!s.all)).sort((a,b)=>(b.region==='kz')-(a.region==='kz')).forEach(s=>scanSource(s,false)) }
+function scanPending(){ S.sources.filter(s=>s.status==='scan'||(s.status==='ok'&&s.kind!=='track'&&!s.all)).sort((a,b)=>((/\/discover\//.test(b.url)?2:0)+(b.region==='kz'?1:0))-((/\/discover\//.test(a.url)?2:0)+(a.region==='kz'?1:0))).forEach(s=>scanSource(s,false)) }
 
 /* ---------- account & sync (Supabase) ---------- */
 const SB_URL='https://qyaqpqenuwvmwyutyjcm.supabase.co', SB_KEY='sb_publishable_uf9FyE0D9KiLw7UVwLB9gg_thjTQ9Xx';
