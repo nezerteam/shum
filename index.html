@@ -643,7 +643,10 @@ function bindPlayer(k){
     paintPlay();
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
-        if(isJunk(m)&&m.dur&&ids.length&&ix<ids.length-1){ dbg('set: skip junk by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
+        const picked=P.userPicked; P.userPicked=false;
+        const repeat=P.waveSet&&!picked&&m.title&&recentArtists(3,m.id===S.recent[0]).has(akey(m.id));
+        if((isJunk(m)||repeat)&&m.dur&&ids.length&&ix<ids.length-1&&autoSkipRun<4){ autoSkipRun++; dbg('set: skip '+(repeat?'repeated artist':'junk')+' by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
+        else autoSkipRun=0;
         if(m.id!==P.id){ P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
         loadLyrics(); clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
     clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
@@ -662,6 +665,8 @@ function loadInto(k,id,auto,cb){
 }
 let preT=null, nextHitOn=false, nextHitId=null;
 const isWave=()=>P.mode==='wave'||(P.mode==='set'&&!!P.waveSet);
+function recentArtists(n,skipFirst){ const out=new Set(); for(const id of S.recent.slice(skipFirst?1:0)){ if(out.size>=n) break; const m=S.tracks[id]; if(m&&m.title) out.add(akey(id)) } return out }
+let autoSkipRun=0;
 function setRegion(url){ const s1=S.sources.find(x=>x.url===url); if(s1) return s1.region||null; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.region||null):null }
 function setIds(url){ // full SoundCloud order, previews included, so positions match SoundCloud's
   const s1=S.sources.find(x=>x.url===url&&x.kind!=='track'); if(s1) return s1.all||s1.ids; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.all||s2.ids):[] }
@@ -672,17 +677,19 @@ function loadSetInto(k,url,j,auto,cb){
   if(!p.W){ const f=$(p.f); f.src=embed(url,auto)+'&start_track='+j; p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
   else p.W.load(url,{...OPTS,auto_play:auto,start_track:j,callback:done});
 }
-function setNext(){ // the track SoundCloud should play after the current one
+function setNext(){ // the track to play after the current one
   const ids=setIds(P.setUrl); let i=ids.indexOf(P.id); if(i<0) i=P.setIdx==null?-1:P.setIdx;
-  for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} }
-  return P.waveSet?pickWaveSet(P.waveRegion):null;
+  if(!P.waveSet){ for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null }
+  const ra=recentArtists(4);
+  for(let j=i+1;j<Math.min(ids.length,i+9);j++){ const t=ids[j]; if(!isJunk(S.tracks[t])&&!ra.has(akey(t))) return {url:P.setUrl,j} }
+  return pickWaveSet(P.waveRegion)||(()=>{ for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null })();
 }
 function waitingNextId(){ if(P.mode==='set') return P.setNextKey||null; return P.mode==='wave'?P.nextId:(P.mode==='list'?P.queue[P.idx+1]:null) }
 function adoptNext(k){ // the tap went straight into the waiting SoundCloud player: make it the main one
   const id=PL[k].id; dbg('tap next -> '+id); userAct=Date.now(); nextHitOn=false;
   if(String(id).startsWith('set:')){ const hash=id.lastIndexOf('#'), url=id.slice(4,hash), j=+id.slice(hash+1);
     if(P.id&&isWave()&&P.skipPenalty&&P.pos<30000) bump(P.id,-1.5);
-    const old=PL[act].W; act=k; W=PL[k].W; loading=false; P.mode='set'; P.setUrl=url; P.setIdx=j; P.setNextKey=null;
+    const old=PL[act].W; act=k; W=PL[k].W; loading=false; P.mode='set'; P.setUrl=url; P.setIdx=j; P.setNextKey=null; P.userPicked=true;
     const nid=setIds(url)[j]; if(nid) P.id=nid; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true; P.switching=false; P.armed=false;
     S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
     setTimeout(()=>{ try{ old&&old.pause() }catch(e){} },60);
@@ -711,7 +718,7 @@ let setEndT=null;
 function playSet(url,index,from,wave){
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет.');return}
   userAct=Date.now(); clearTimeout(preT); index=Math.max(0,index|0);
-  P.mode='set'; P.waveSet=!!wave; if(!wave) P.waveRegion=null; P.setUrl=url; P.setIdx=index; P.setNextKey=null; P.from=from||''; P.queue=[]; P.idx=-1; P.nextId=null; P.armed=false; P.playing=false; P.switching=true; P.pos=0;
+  P.userPicked=true; P.mode='set'; P.waveSet=!!wave; if(!wave) P.waveRegion=null; P.setUrl=url; P.setIdx=index; P.setNextKey=null; P.from=from||''; P.queue=[]; P.idx=-1; P.nextId=null; P.armed=false; P.playing=false; P.switching=true; P.pos=0;
   const sid=setIds(url)[index]; if(sid){ P.id=sid; P.dur=(S.tracks[sid]||{}).dur||0; paintTrack(); loadLyrics() }
   loading=true; dbg('load set #'+index+' '+url.replace('https://soundcloud.com/','')); const t0=Date.now();
   loadSetInto(act,url,index,true,()=>{ loading=false; onReady(); setTimeout(()=>{ if(!P.playing&&userAct<=t0+50) ensureStarted() },300) });
@@ -719,14 +726,17 @@ function playSet(url,index,from,wave){
   clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; dbg('set silent'); P.switching=false; unlocked=false; paintPlay() },7000);
 }
 function pickWaveSet(region){
-  const sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region})),...(S.stationSets||[]).filter(x=>x.all)]
+  const sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region,solo:x.kind==='user'})),...(S.stationSets||[]).filter(x=>x.all)]
     .filter(x=>!region||x.region===region)
     .map(x=>({...x,ok:x.all.filter(i=>!isJunk(S.tracks[i]))})).filter(x=>x.ok.length>=3);
   if(!sets.length) return null;
   const recent=new Set(S.recent.slice(0,25)); if(P.id) recent.add(P.id);
-  const sw=sets.map(x=>{ const ws=x.ok.map(trackWeight).sort((a,b)=>b-a).slice(0,6); let v=ws.reduce((a,b)=>a+b,0)/ws.length; if(x.url===P.setUrl) v*=.3; return v });
+  const ra=recentArtists(4), mixed=sets.some(x=>!x.solo);
+  const sw=sets.map(x=>{ const ws=x.ok.map(trackWeight).sort((a,b)=>b-a).slice(0,6); let v=ws.reduce((a,b)=>a+b,0)/ws.length; if(x.url===P.setUrl) v*=.3;
+    if(x.solo&&mixed) v*=.25;                                   // one-artist profiles rarely in the wave
+    const fresh=x.ok.filter(i=>!ra.has(akey(i))).length/x.ok.length; v*=.15+fresh; return v });
   let r=Math.random()*sw.reduce((a,b)=>a+b,0), set=sets[sets.length-1]; for(let k=0;k<sets.length;k++){ r-=sw[k]; if(r<=0){ set=sets[k]; break } }
-  const cand=set.ok.filter(i=>!recent.has(i)), pool2=cand.length?cand:set.ok, tw=pool2.map(trackWeight);
+  let cand=set.ok.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)); const pool2=cand.length?cand:set.ok, tw=pool2.map(trackWeight);
   let r2=Math.random()*tw.reduce((a,b)=>a+b,0), pick=pool2[0]; for(let k=0;k<pool2.length;k++){ r2-=tw[k]; if(r2<=0){ pick=pool2[k]; break } }
   return {url:set.url,j:set.all.indexOf(pick),title:set.title};
 }
@@ -919,7 +929,7 @@ function trackWeight(i){ const m=S.tracks[i]||{}, likes=new Set(S.likes), mood=S
 function pickWave(){
   const all=pool(); if(!all.length) return null;
   const recent=new Set(S.recent.slice(0,Math.min(25,Math.floor(all.length*.6)))); if(P.id) recent.add(P.id);
-  let cand=all.filter(i=>!recent.has(i)); if(!cand.length) cand=all.filter(i=>i!==P.id); if(!cand.length) cand=all;
+  const ra4=recentArtists(4); let cand=all.filter(i=>!recent.has(i)&&!ra4.has(akey(i))); if(!cand.length) cand=all.filter(i=>!recent.has(i)); if(!cand.length) cand=all.filter(i=>i!==P.id); if(!cand.length) cand=all;
   let lastArtist=P.id?akey(P.id):'';
   const w=cand.map(i=>{ let x=trackWeight(i); if(akey(i)===lastArtist)x*=.45; return x});
   let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let k=0;k<cand.length;k++){r-=w[k]; if(r<=0) return cand[k]} return cand[cand.length-1];
