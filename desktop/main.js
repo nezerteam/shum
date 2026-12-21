@@ -10,8 +10,8 @@ let win = null;
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 460,
-    height: 900,
+    width: 1280,
+    height: 820,
     minWidth: 360,
     minHeight: 640,
     title: 'nefshum',
