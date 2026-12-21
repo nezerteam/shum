@@ -518,11 +518,12 @@ function bindPlayer(k){
     paintPlay();
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
+        if(isJunk(m)&&m.dur&&ids.length&&ix<ids.length-1){ dbg('set: skip junk by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
         if(m.id!==P.id){ P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
         clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
     clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
   w.bind(E.PAUSE,()=>{ if(!mine()) return; dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
-  w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
+  w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; panelJump(e.currentPosition); P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
   w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return;
     if(P.mode==='set'){ if(P.waveSet&&P.id) bump(P.id,.6); clearTimeout(setEndT); setEndT=setTimeout(()=>{ if(P.playing||P.mode!=='set') return; dbg('set ended'); autoAdv=true; setTimeout(()=>{autoAdv=false},4000);
         const q=PL[1-act]; if(q.ready&&q.id===P.setNextKey){ adoptNext(1-act); W.play(); ensureStarted() } else if(P.waveSet) startWave(true) },3500); return } P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); autoAdv=true; next(true); setTimeout(()=>{autoAdv=false},4000)});
@@ -710,12 +711,23 @@ function next(auto){
 }
 function prev(){
   userAct=Date.now();
+  ourSeek=Date.now();
   if(P.mode==='set'&&W){ if(P.pos>4000) W.seekTo(0); else W.prev(); return }
   if(P.pos>4000&&W){W.seekTo(0);return}
   if(P.idx>0){P.idx--; playId(P.queue[P.idx]);}
   else if(W) W.seekTo(0);
 }
-function seekRel(r){ if(!W||!P.dur) return; const ms=r*P.dur; W.seekTo(ms); P.pos=ms; P.at=performance.now(); }
+function seekRel(r){ if(!W||!P.dur) return; const ms=r*P.dur; ourSeek=Date.now(); W.seekTo(ms); P.pos=ms; P.at=performance.now(); }
+// iPhone's lock-screen panel only offers -10/+10 s for the SoundCloud player. A sudden 10 s jump nobody made here = panel button.
+let ourSeek=0, lastJump=0;
+function panelJump(pos){
+  if(!P.playing||Date.now()-ourSeek<1500||Date.now()-lastJump<1500||!W) return;
+  const jump=(pos-P.pos)-(performance.now()-P.at);
+  if(jump>7000&&jump<13500){ lastJump=Date.now(); dbg('panel +10 -> next');
+    if(P.mode==='set'){ const d=P.dur||(S.tracks[P.id]||{}).dur; if(d){ ourSeek=Date.now(); W.seekTo(Math.max(0,d-400)) } } else next(false) }
+  else if(jump<-7000&&jump>-13500){ lastJump=Date.now(); dbg('panel -10 -> prev');
+    if(P.mode==='set'){ if(pos<6000) W.prev(); else { ourSeek=Date.now(); W.seekTo(0) } } else { ourSeek=Date.now(); W.seekTo(0) } }
+}
 
 /* ---------- scanner: reads playlists / stations without playing ---------- */
 let SW=null, scanCb=null, scanChain=Promise.resolve();
@@ -1048,7 +1060,7 @@ document.addEventListener('click',e=>{
     case 'like': toggleLike(); break;
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
-    case 'seekLine': if(W){const t=+b.dataset.t; W.seekTo(t); P.pos=t; P.at=performance.now(); if(!P.playing) W.play()} break;
+    case 'seekLine': if(W){const t=+b.dataset.t; ourSeek=Date.now(); W.seekTo(t); P.pos=t; P.at=performance.now(); if(!P.playing) W.play()} break;
     case 'shuffle': { if(P.mode==='set'&&W){ W.getSounds(l=>{ if(l&&l.length) W.skip(Math.random()*l.length|0) }); break }
       if(P.mode==='wave'){toast('Волна и так перемешана.');break} const rest=P.queue.slice(P.idx+1); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} P.queue=P.queue.slice(0,P.idx+1).concat(rest); toast('Очередь перемешана.'); break }
     case 'playIn': { const sk=ctx&&ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null;
