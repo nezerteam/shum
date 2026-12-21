@@ -272,12 +272,12 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 #player.lyrics .p-title{font-size:17px}
 #player.lyrics .p-artist{font-size:12px;margin-top:3px}
 
-#scHit{position:fixed;left:-9999px;top:0;width:56px;height:56px;overflow:hidden;z-index:95;border-radius:50%;opacity:.015}
-#scHit iframe{position:absolute;left:0;top:0;width:360px;height:166px;border:0}
-#scHit .hit-x{display:none}
-#scHit.panel{left:12px!important;right:12px;top:auto!important;bottom:calc(var(--safe-b) + 12px);width:auto;height:166px;border-radius:16px;opacity:1;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
-#scHit.panel iframe{width:100%;left:0!important;top:0!important}
-#scHit.panel .hit-x{display:grid;place-items:center;position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;background:var(--concrete-2);color:var(--bone);z-index:2}
+.schit{position:fixed;left:-9999px;top:0;width:56px;height:56px;overflow:hidden;z-index:95;border-radius:50%;opacity:.015}
+.schit iframe{position:absolute;left:0;top:0;width:360px;height:166px;border:0}
+.schit .hit-x{display:none}
+.schit.panel{left:12px!important;right:12px;top:auto!important;bottom:calc(var(--safe-b) + 12px);width:auto;height:166px;border-radius:16px;opacity:1;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.schit.panel iframe{width:100%;left:0!important;top:0!important}
+.schit.panel .hit-x{display:grid;place-items:center;position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;background:var(--concrete-2);color:var(--bone);z-index:2}
 @keyframes hint{50%{box-shadow:0 0 0 6px var(--red);border-radius:12px}}
 
 /* sheet */
@@ -412,7 +412,8 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
     </div>
   </div>
 </div>
-<div id="scHit"><iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe><button class="hit-x" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
+<div id="scHit" class="schit"><iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe><button class="hit-x" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
+<div id="scHit2" class="schit"><iframe id="scw2" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe><button class="hit-x" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
 
 <div id="scrim" data-act="closeSheet"></div>
 <div id="sheet" role="dialog" aria-modal="true"></div>
@@ -504,24 +505,45 @@ const OPTS={visual:false,show_artwork:false,color:'#ff3b2f',hide_related:true,sh
 const embed=(url,auto)=>'https://w.soundcloud.com/player/?url='+encodeURIComponent(url)+'&'+Object.entries({...OPTS,auto_play:!!auto}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 const hasSC=()=>typeof window.SC!=='undefined'&&SC.Widget;
 let W=null, blockT=null;
-const P={id:null,playing:false,pos:0,dur:0,at:0,queue:[],idx:-1,mode:'list',from:'',listen:0,skipPenalty:true,armed:false};
+const P={id:null,playing:false,pos:0,dur:0,at:0,queue:[],idx:-1,mode:'list',from:'',listen:0,skipPenalty:true,armed:false,nextId:null};
 let unlocked=false; const PC={x:33,y:33}; // where the widget's own play button sits
-
-function ensureWidget(url,auto=true){
-  if(W) return false;
-  const f=$('#scw'); f.src=embed(url,auto); W=SC.Widget(f); const E=SC.Widget.Events;
-  W.bind(E.READY,onReady);
-  W.bind(E.PLAY,()=>{dbg('PLAY');P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
+// Two widgets: one plays, the other already holds the next track, so a tap can start it instantly (iPhone needs that).
+const PL=[{f:'#scw',hit:'#scHit',W:null,id:null,ready:false,blessed:false,cb:null},{f:'#scw2',hit:'#scHit2',W:null,id:null,ready:false,blessed:false,cb:null}];
+let act=0;
+function bindPlayer(k){
+  const p=PL[k], E=SC.Widget.Events, w=p.W, mine=()=>k===act;
+  w.bind(E.READY,()=>{ const c=p.cb; p.cb=null; c&&c() });
+  w.bind(E.PLAY,()=>{ if(!mine()) return; dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
-    paintPlay()});
-  W.bind(E.PAUSE,()=>{dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
-  W.bind(E.PLAY_PROGRESS,e=>{if(loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
-  W.bind(E.FINISH,()=>{ dbg('FINISH'); if(loading) return;P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
-  W.bind(E.ERROR,()=>{ dbg('ERROR'); loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
-  return true;
+    paintPlay(); clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
+  w.bind(E.PAUSE,()=>{ if(!mine()) return; dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
+  w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
+  w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return; P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
+  w.bind(E.ERROR,()=>{ if(!mine()){ p.id=null; p.ready=false; return } dbg('ERROR'); loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
 }
+function loadInto(k,id,auto,cb){
+  const p=PL[k], url=turl(id); p.id=String(id); p.ready=false; p.blessed=false;
+  const done=()=>{ p.ready=true; dbg('ready '+(k===act?'main':'next')+' '+id); cb&&cb() };
+  if(!p.W){ const f=$(p.f); f.src=embed(url,auto); p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
+  else p.W.load(url,{...OPTS,auto_play:auto,callback:done});
+}
+let preT=null;
+function nextCandidate(){
+  if(P.mode==='wave'){ if(!P.nextId||P.nextId===P.id) P.nextId=pickWave(); return P.nextId }
+  return P.queue[P.idx+1]||null;
+}
+function preloadNext(){
+  const id=nextCandidate(), k=1-act; if(!id||!hasSC()) return;
+  if(PL[k].id===String(id)&&(PL[k].ready||PL[k].cb)) return;
+  dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300) } }) });
+}
+// A tap anywhere lets iPhone "approve" the waiting widget, so it may start later without a tap (end of a track).
+function bless(){ setTimeout(()=>{ // after the tap's own action has run
+  const k=1-act, p=PL[k]; if(!unlocked||!p.W||!p.ready||p.blessed||loading) return; p.blessed=true; dbg('bless next');
+  try{ p.W.setVolume(0); p.W.play(); setTimeout(()=>{ if(PL[act]===p){ p.W.setVolume(100); return } p.W.pause(); p.W.seekTo(0); setTimeout(()=>{ p.W.setVolume(100) },150) },350) }catch(e){} },0) }
+document.addEventListener('touchend',bless,{passive:true}); document.addEventListener('click',bless);
 function onReady(){
-  if(!W) return; loading=false; dbg('READY');
+  if(!W) return; loading=false;
   W.getCurrentSound(s=>{const m=merge(norm(s));
     if(m&&P.id===m.id&&isJunk(m)&&!P.armed){ dropTrack(m.id); next(true); return }
     if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}
@@ -532,27 +554,34 @@ function playId(id,{from}={}){
   if(!id) return;
   const was=P.playing||P.switching;
   P.id=String(id); P.pos=0; P.playing=false; P.switching=was&&unlocked; P.armed=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
+  if(P.nextId===P.id) P.nextId=null;
   if(from!==undefined) P.from=from;
   S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
   paintTrack(); paintPlay(); loadLyrics(); renderLists();
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет и открой приложение заново.');return}
-  loading=true; clearTimeout(loadT);
-  dbg('load '+P.id);
-  const go=()=>{ const url=turl(P.id); if(!ensureWidget(url)) W.load(url,{...OPTS,auto_play:true,callback:onReady}) };
-  if(W) loadT=setTimeout(go,120); else go();   // quick double-skips load only the last track
+  clearTimeout(preT);
+  const k=1-act, q=PL[k];
+  if(q.W&&q.ready&&q.id===P.id){            // next track is already waiting: start it right inside the tap
+    const old=PL[act].W; act=k; W=q.W; loading=false; dbg('swap -> '+P.id);
+    try{ old&&old.pause() }catch(e){}
+    W.setVolume(100); W.seekTo(0); W.play(); setTimeout(()=>{ if(W===q.W) W.setVolume(100) },520); onReady();
+  } else {
+    loading=true; dbg('load '+P.id);
+    loadInto(act,P.id,true,onReady); W=PL[act].W;
+  }
   clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing||!P.id) return; if(!unlocked){ iosHint(); return }
     dbg('slow load'); P.switching=false; paintPlay() },9000);
 }
 let startT=null;
 let userAct=0;
-function ensureStarted(){ // nudge a freshly loaded track once if it did not start by itself
+function ensureStarted(){ // nudge a freshly started track once if it did not start by itself
   clearTimeout(startT); const t0=Date.now();
   startT=setTimeout(()=>{ if(P.playing||!W||userAct>t0) return; dbg('nudge play'); W.play();
     startT=setTimeout(()=>{ if(P.playing||userAct>t0) return; dbg('still silent'); P.switching=false; paintPlay() },4500) },1800);
 }
-let loading=false, loadT=null, errRun=0;
+let loading=false, errRun=0;
 const DBG=[]; const T0=Date.now();
-function dbg(x){ DBG.push(((Date.now()-T0)/1000).toFixed(1)+'s '+x+(P.playing?' [играет]':'')+(P.switching?' [смена]':'')+(unlocked?'':' [не разблок.]')); if(DBG.length>120) DBG.shift() }
+function dbg(x){ DBG.push(((Date.now()-T0)/1000).toFixed(1)+'s '+x+(P.playing?' [играет]':'')+(P.switching?' [смена]':'')+(unlocked?'':' [не разблок.]')); if(DBG.length>150) DBG.shift() }
 function dropTrack(id){ id=String(id); S.station=S.station.filter(x=>x!==id); S.sources.forEach(x=>{x.ids=x.ids.filter(y=>y!==id)}); save() }
 function iosHint(){
   unlocked=false; openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
@@ -566,15 +595,16 @@ function toggle(){
   if(!P.id){ startWave(); return }
   if(!W) return;
   userAct=Date.now(); clearTimeout(startT);
-  if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
+  if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.setVolume(100); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
 }
 function armWave(){
   if(W||P.id||!hasSC()) return; const id=pickWave(); if(!id) return;
   P.mode='wave'; P.queue=[id]; P.idx=0; P.id=String(id); P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
-  ensureWidget(turl(P.id),false); paintTrack(); paintPlay(); paintModes();
+  loadInto(act,P.id,false); W=PL[act].W; paintTrack(); paintPlay(); paintModes();
 }
 function positionHit(){
-  const h=$('#scHit'); if(h.classList.contains('panel')) return;
+  PL.forEach((p,k)=>{ if(k!==act){ const h=$(p.hit); if(!h.classList.contains('panel')) h.style.left='-9999px' } });
+  const h=$(PL[act].hit); if(h.classList.contains('panel')) return;
   let t=null;
   if(W&&!unlocked&&!$('#sheet').classList.contains('on')){
     if($('#player').classList.contains('open')) t=$('#pPlay');
@@ -592,7 +622,7 @@ function playList(ids,start,from){
 function next(auto){
   if(!auto) userAct=Date.now();
   if(P.id&&P.mode==='wave'&&P.skipPenalty&&!auto&&P.pos<30000) bump(P.id,-1.5);
-  if(P.mode==='wave'){ const id=pickWave(); if(!id){toast('Волне не из чего выбирать. Добавь плейлист в поиске.');return}
+  if(P.mode==='wave'){ const id=nextCandidate(); P.nextId=null; if(!id){toast('Волне не из чего выбирать. Добавь плейлист в поиске.');return}
     P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; playId(id); maybeStation(); return }
   if(P.idx<P.queue.length-1){P.idx++; playId(P.queue[P.idx]); return}
   if(pool().length){toast('Плейлист закончился, дальше играет волна.'); startWave(true); return}
@@ -685,7 +715,7 @@ function maybeStation(seed,force){
 function startWave(quiet){
   const all=pool();
   if(!all.length){ toast('Волне пока не из чего выбирать. Вставь во вкладке «Поиск» ссылку на плейлист SoundCloud.',5200); switchTab('find'); return }
-  P.mode='wave'; P.queue=P.id?[P.id]:[]; P.idx=P.queue.length-1; P.from='Моя волна';
+  P.mode='wave'; P.queue=P.id?[P.id]:[]; P.idx=P.queue.length-1; P.from='Моя волна'; P.nextId=null;
   maybeStation(P.id||S.likes[0],true);
   if(!quiet&&P.id&&P.playing){paintModes();toast('Дальше играет волна.');return}
   next(true); paintModes();
@@ -904,6 +934,7 @@ function switchTab(t){
 document.addEventListener('click',e=>{
   const md=e.target.closest('[data-mood]');
   if(md){ const was=S.mood||'all'; S.mood=md.dataset.mood; save(); renderHome(); if(was!==S.mood){ const names={all:'Всё подряд',hits:'Хиты',fresh:'Незнакомое',fav:'Любимое'};
+      P.nextId=null; if(PL[1-act]) PL[1-act].id=null;
       if(P.mode==='wave'&&P.playing){ toast(`Волна: ${names[S.mood]}. Переключаю трек.`,2200); next(true) } else toast(`Волна: ${names[S.mood]}.`,2000) } return }
   const b=e.target.closest('[data-act],[data-tab],[data-seg]'); if(!b) return;
   if(b.dataset.seg){collSeg=b.dataset.seg; document.querySelectorAll('#collSeg button').forEach(x=>x.classList.toggle('on',x===b)); renderColl(); return}
@@ -926,8 +957,8 @@ document.addEventListener('click',e=>{
     case 'closePlayer': closePlayer(); break;
     case 'copyDbg': { const txt='шум отладка\n'+navigator.userAgent+'\nstandalone='+!!(navigator.standalone||(matchMedia&&matchMedia('(display-mode: standalone)').matches))+'\n'+DBG.join('\n'); closeSheet();
       (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Отчёт скопирован. Вставь его в чат.')).catch(()=>{ sheet(`<h3>Отчёт</h3><textarea readonly style="width:100%;height:50dvh;background:var(--concrete);color:var(--bone);border:0;border-radius:12px;padding:10px;font-size:11px">${esc(txt)}</textarea>`) }); break }
-    case 'hideSrc': $('#scHit').classList.remove('panel'); break;
-    case 'showSrc': closeSheet(); $('#scHit').classList.add('panel'); break;
+    case 'hideSrc': PL.forEach(p=>$(p.hit).classList.remove('panel')); break;
+    case 'showSrc': closeSheet(); $(PL[act].hit).classList.add('panel'); break;
     case 'like': toggleLike(); break;
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
