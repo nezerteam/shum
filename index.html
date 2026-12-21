@@ -173,12 +173,13 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 .p-bg{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(70px) saturate(1.3);opacity:.45;transition:opacity .8s}
 .p-bg.b{opacity:0}
 .p-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(31,30,27,.25),rgba(31,30,27,.85) 70%)}
-.p-scroll{position:relative;width:min(520px,100%);height:100%;overflow-y:auto;overflow-x:hidden;padding:calc(var(--safe-t) + 8px) 22px calc(var(--safe-b) + 30px)}
+.p-scroll{position:relative;width:min(520px,100%);height:100%;overflow:hidden;display:flex;flex-direction:column;padding:calc(var(--safe-t) + 10px) 22px calc(var(--safe-b) + 22px)}
 .p-head{display:flex;align-items:center;justify-content:space-between;height:48px;touch-action:none}
 .p-head .ib{width:44px;height:44px;display:grid;place-items:center}
 .p-from{font-family:var(--hand);font-size:20px;color:var(--bone-dim);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
-.p-main{display:flex;flex-direction:column;min-height:calc(100dvh - var(--safe-t) - 70px)}
-.cover-wrap{position:relative;margin:18px auto 6px;width:min(82vw,400px);aspect-ratio:1;transition:width .55s var(--ease),margin .55s var(--ease),opacity .4s}
+.p-main{flex:1;min-height:0;display:flex;flex-direction:column}
+.p-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-top:5dvh}
+.cover-wrap{position:relative;margin:0 auto 4px;width:min(80vw,400px,40dvh);aspect-ratio:1;flex:0 0 auto;transition:width .55s var(--ease),margin .55s var(--ease),opacity .4s}
 .cover{position:absolute;inset:0;border:9px solid var(--bone);background:var(--concrete-3);transform:rotate(-2.4deg);box-shadow:7px 9px 0 var(--ink);overflow:hidden;transition:transform .55s var(--ease)}
 .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.1) saturate(.9);transition:opacity .5s}
 .cover::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.35;
@@ -187,7 +188,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
   clip-path:polygon(0 8%,6% 0,12% 10%,20% 2%,30% 9%,42% 0,55% 8%,66% 1%,78% 9%,88% 0,100% 7%,98% 92%,90% 100%,80% 91%,68% 100%,55% 92%,42% 100%,30% 92%,18% 100%,8% 92%,0 100%)}
 .tape.l{top:-12px;left:-22px;transform:rotate(-38deg)}
 .tape.r{top:-6px;right:-24px;transform:rotate(32deg)}
-.p-info{display:flex;align-items:flex-start;gap:12px;margin-top:26px}
+.p-info{display:flex;align-items:flex-start;gap:12px;margin-top:clamp(14px,3.2dvh,28px)}
 .p-info .tx{flex:1;min-width:0}
 .p-title{font-size:23px;font-weight:800;line-height:1.12;letter-spacing:-.01em;word-break:break-word}
 .p-artist{font-size:14px;color:var(--bone-dim);margin-top:6px}
@@ -204,7 +205,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 .prog .knob{fill:var(--bone)}
 .times{display:flex;justify-content:space-between;font-size:11px;color:var(--bone-dim);margin-top:2px;font-variant-numeric:tabular-nums}
 
-.ctrl{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}
+.ctrl{display:flex;align-items:center;justify-content:space-between;margin:clamp(8px,2dvh,18px) 0 4px}
 .ctrl .ib{width:56px;height:56px;display:grid;place-items:center}
 .ctrl .ib svg{width:30px;height:30px}
 .play{width:84px;height:84px;display:grid;place-items:center;background:var(--bone);color:var(--ink);
@@ -232,13 +233,15 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 #player.lyrics .cover-wrap{width:0;margin:0 auto;opacity:0}
 #player.lyrics .cover{transform:rotate(-10deg) scale(.6)}
 #player.lyrics .lyr,#player.lyrics .lyr-credit{display:block}
-#player.lyrics .p-main{height:calc(100dvh - var(--safe-t) - 70px);min-height:0}
+#player.lyrics .p-body{justify-content:flex-start;padding-top:0}
 #player.lyrics .p-info{margin-top:8px}
 #player.lyrics .p-title{font-size:17px}
 #player.lyrics .p-artist{font-size:12px;margin-top:3px}
-#player.lyrics .src-box{display:none}
 
-.src-box{margin-top:26px}
+.src-box{position:absolute;left:12px;right:12px;bottom:calc(var(--safe-b) + 12px);z-index:6;background:var(--concrete-2);border-radius:18px;padding:12px 12px 14px;box-shadow:0 -10px 40px rgba(0,0,0,.5);transform:translateY(calc(100% + 60px));transition:transform .45s var(--ease)}
+.src-box.show{transform:none}
+.src-head{display:flex;align-items:center;justify-content:space-between}
+.src-head .ib{width:40px;height:40px;display:grid;place-items:center;color:var(--bone-dim)}
 .src-box .hand{font-size:19px;color:var(--bone-dim);margin-bottom:6px}
 .src-box iframe{width:100%;height:120px;border:0;border-radius:10px;display:block;background:var(--concrete-2)}
 .src-box.hint{animation:hint 1.2s ease-in-out 3}
@@ -341,6 +344,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
         <div class="p-from" id="pFrom"></div>
         <button class="ib" data-act="trackMenu" aria-label="Ещё"><span data-ic="more"></span></button>
       </div>
+      <div class="p-body">
       <div class="cover-wrap"><div class="tape l"></div><div class="tape r"></div><div class="cover" id="pCover"></div></div>
       <div class="p-info">
         <div class="tx"><div class="p-title" id="pTitle">Тишина</div><div class="p-artist" id="pArtist">включи волну или плейлист</div></div>
@@ -363,11 +367,12 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
         <button data-act="wave" id="bWave"><span data-ic="wave"></span>Волна</button>
         <button data-act="shuffle" id="bShuf"><span data-ic="shuffle"></span>Перемешать</button>
       </div>
+      </div>
     </div>
-    <div class="src-box" id="srcBox">
-      <div class="hand">звук идёт отсюда, с SoundCloud</div>
-      <iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe>
-    </div>
+  </div>
+  <div class="src-box" id="srcBox">
+    <div class="src-head"><div class="hand">нажми play здесь один раз</div><button class="ib" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
+    <iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe>
   </div>
 </div>
 
@@ -454,7 +459,7 @@ function ensureWidget(url){
   if(W) return false;
   const f=$('#scw'); f.src=embed(url,true); W=SC.Widget(f); const E=SC.Widget.Events;
   W.bind(E.READY,onReady);
-  W.bind(E.PLAY,()=>{P.playing=true;P.at=performance.now();clearTimeout(blockT);$('#srcBox').classList.remove('hint');paintPlay()});
+  W.bind(E.PLAY,()=>{P.playing=true;P.at=performance.now();clearTimeout(blockT);setTimeout(()=>$('#srcBox').classList.remove('show'),700);paintPlay()});
   W.bind(E.PAUSE,()=>{P.playing=false;paintPlay()});
   W.bind(E.PLAY_PROGRESS,e=>{P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
   W.bind(E.FINISH,()=>{P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
@@ -480,8 +485,8 @@ function playId(id,{from}={}){
 }
 function iosHint(){
   openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
-  const b=$('#srcBox'); setTimeout(()=>{b.scrollIntoView({behavior:'smooth',block:'center'}); b.classList.add('hint')},350);
-  toast('iPhone не дал включить звук сам. Нажми play в плеере SoundCloud внизу один раз, дальше кнопки заработают.',7000);
+  setTimeout(()=>$('#srcBox').classList.add('show'),350);
+  toast('iPhone не дал включить звук сам. Нажми play в панели SoundCloud снизу один раз, дальше кнопки заработают.',7000);
 }
 function toggle(){
   if(!P.id){ startWave(); return }
@@ -797,6 +802,8 @@ document.addEventListener('click',e=>{
     case 'prev': prev(); break;
     case 'openPlayer': openPlayer(); break;
     case 'closePlayer': closePlayer(); break;
+    case 'hideSrc': $('#srcBox').classList.remove('show'); break;
+    case 'showSrc': closeSheet(); openPlayer(); $('#srcBox').classList.add('show'); break;
     case 'like': toggleLike(); break;
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
@@ -833,7 +840,8 @@ function rowMenu(id,ctx){ const m=S.tracks[id]||{id}, p=parse(m), liked=S.likes.
    <button class="opt" data-act="menuAdd" data-id="${id}">${ic('plus')}Добавить в плейлист</button>
    ${id!==P.id&&P.id?`<button class="opt" data-act="menuNext" data-id="${id}">${ic('next')}Сыграть следующим</button>`:''}
    ${inPl?`<button class="opt danger" data-act="menuRm" data-id="${id}" data-pid="${inPl}">${ic('trash')}Убрать из плейлиста</button>`:''}
-   <button class="opt" data-act="menuOpen" data-id="${id}">${ic('link')}Открыть в SoundCloud</button>`) }
+   <button class="opt" data-act="menuOpen" data-id="${id}">${ic('link')}Открыть в SoundCloud</button>
+   ${id===P.id?`<button class="opt" data-act="showSrc">${ic('wave')}Показать плеер SoundCloud</button>`:''}`) }
 document.addEventListener('submit',e=>{
   const f=e.target; e.preventDefault();
   if(f.id==='findForm'){ const q=$('#findInput').value; if(/soundcloud\.com/.test(q)){addSource(q); $('#findInput').value=''} renderFind(); $('#findInput').blur(); return }
