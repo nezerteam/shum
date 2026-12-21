@@ -515,14 +515,19 @@ function bindPlayer(k){
   w.bind(E.READY,()=>{ const c=p.cb; p.cb=null; c&&c() });
   w.bind(E.PLAY,()=>{ if(!mine()) return; dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
-    paintPlay(); clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
+    paintPlay();
+    if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
+        if(isJunk(m)){ dbg('set: skip junk'); dropTrack(m.id); w.next(); return }
+        if(m.id!==P.id){ P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id) } }); return }
+    clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
   w.bind(E.PAUSE,()=>{ if(!mine()) return; dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
   w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
-  w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return; P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); autoAdv=true; next(true); setTimeout(()=>{autoAdv=false},4000)});
+  w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return;
+    if(P.mode==='set'){ clearTimeout(setEndT); setEndT=setTimeout(()=>{ if(!P.playing&&P.mode==='set'){ dbg('set ended'); autoAdv=true; startWave(true); setTimeout(()=>{autoAdv=false},4000) } },3500); return } P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); autoAdv=true; next(true); setTimeout(()=>{autoAdv=false},4000)});
   w.bind(E.ERROR,()=>{ if(!mine()){ p.id=null; p.ready=false; return } dbg('ERROR'); loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
 }
 function loadInto(k,id,auto,cb){
-  const p=PL[k], url=turl(id); p.id=String(id); p.ready=false; p.pending=true;
+  const p=PL[k], url=turl(id); p.id=String(id); p.ready=false; p.pending=true; p.warm=false;
   const done=()=>{ if(p.id!==String(id)) return; p.ready=true; p.pending=false; dbg('ready '+(k===act?'main':'next')+' '+id); cb&&cb() };
   if(!p.W){ const f=$(p.f); f.src=embed(url,auto); p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
   else p.W.load(url,{...OPTS,auto_play:auto,callback:done});
@@ -535,12 +540,31 @@ function nextCandidate(){
 function preloadNext(){
   const id=nextCandidate(), k=1-act; if(!id||!hasSC()) return;
   if(PL[k].id===String(id)&&(PL[k].ready||PL[k].pending)) return;
-  dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300) } }) });
+  if(P.mode==='set') return;
+  dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300); return } setTimeout(()=>warm(k),400) }) });
 }
-// (no pre-starting of the waiting widget: on iPhone it is audible and SoundCloud pauses the other player)
+// Warm-up: start the waiting widget with no tap (iPhone blocks the sound) and stop it, so SoundCloud fetches the stream in advance.
+let lastTouch=0; document.addEventListener('touchstart',()=>{lastTouch=Date.now()},{passive:true}); document.addEventListener('mousedown',()=>{lastTouch=Date.now()});
+function warm(k){ const p=PL[k]; if(k===act||!p.W||!p.ready||p.warm) return;
+  if(Date.now()-lastTouch<2500){ setTimeout(()=>warm(k),1500); return }
+  p.warm=true; p.warming=true; dbg('warm next');
+  try{ p.W.setVolume(0); p.W.play(); setTimeout(()=>{ if(k===act){ p.W.setVolume(100); p.warming=false; return } p.W.pause(); p.W.seekTo(0); setTimeout(()=>{ p.W.setVolume(100); p.warming=false },250) },1300) }catch(e){} }
+let setEndT=null;
+function playSet(url,index,from){
+  if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет.');return}
+  userAct=Date.now(); clearTimeout(preT);
+  P.mode='set'; P.setUrl=url; P.from=from||''; P.queue=[]; P.idx=-1; P.nextId=null; P.armed=false; P.playing=false; P.switching=true; P.pos=0;
+  const k=act, p=PL[k]; p.id='set:'+url; p.ready=false; loading=true; dbg('load set '+(index||0));
+  const done=()=>{ p.ready=true; loading=false; dbg('ready set'); if(index>0) p.W.skip(index); onReady() };
+  if(!p.W){ const f=$(p.f); f.src=embed(url,!(index>0)); p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
+  else p.W.load(url,{...OPTS,auto_play:!(index>0),callback:done});
+  W=p.W; paintModes(); paintPlay();
+  clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; dbg('set silent'); P.switching=false; paintPlay() },6000);
+}
 function onReady(){
   if(!W) return; loading=false;
   W.getCurrentSound(s=>{const m=merge(norm(s));
+    if(P.mode==='set'){ return }
     if(m&&P.id===m.id&&isJunk(m)&&!P.armed){ dropTrack(m.id); next(true); return }
     if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}
     if(!P.armed) ensureStarted() });
@@ -619,6 +643,7 @@ function playList(ids,start,from){
 }
 function next(auto){
   if(!auto) userAct=Date.now();
+  if(P.mode==='set'&&W){ dbg('set next'); W.next(); return }
   if(P.id&&P.mode==='wave'&&P.skipPenalty&&!auto&&P.pos<30000) bump(P.id,-1.5);
   if(P.mode==='wave'){ const id=nextCandidate(); P.nextId=null; if(!id){toast('Волне не из чего выбирать. Добавь плейлист в поиске.');return}
     P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; playId(id); maybeStation(); return }
@@ -628,6 +653,7 @@ function next(auto){
 }
 function prev(){
   userAct=Date.now();
+  if(P.mode==='set'&&W){ if(P.pos>4000) W.seekTo(0); else W.prev(); return }
   if(P.pos>4000&&W){W.seekTo(0);return}
   if(P.idx>0){P.idx--; playId(P.queue[P.idx]);}
   else if(W) W.seekTo(0);
@@ -961,9 +987,13 @@ document.addEventListener('click',e=>{
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
     case 'seekLine': if(W){const t=+b.dataset.t; W.seekTo(t); P.pos=t; P.at=performance.now(); if(!P.playing) W.play()} break;
-    case 'shuffle': { if(P.mode==='wave'){toast('Волна и так перемешана.');break} const rest=P.queue.slice(P.idx+1); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} P.queue=P.queue.slice(0,P.idx+1).concat(rest); toast('Очередь перемешана.'); break }
-    case 'playIn': { const ids=ctxIds(ctx); const k=Math.max(0,ids.indexOf(id)); playList(ids.length?ids:[id],k,ctxName(ctx)); break }
-    case 'playCtx': playList(ctxIds(ctx),0,ctxName(ctx)); openPlayer(); break;
+    case 'shuffle': { if(P.mode==='set'&&W){ W.getSounds(l=>{ if(l&&l.length) W.skip(Math.random()*l.length|0) }); break }
+      if(P.mode==='wave'){toast('Волна и так перемешана.');break} const rest=P.queue.slice(P.idx+1); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} P.queue=P.queue.slice(0,P.idx+1).concat(rest); toast('Очередь перемешана.'); break }
+    case 'playIn': { const sk=ctx&&ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null;
+      if(sk&&sk.kind!=='track'){ const all=sk.ids; playSet(sk.url,Math.max(0,all.indexOf(id)),sk.title); break }
+      const ids=ctxIds(ctx); const k=Math.max(0,ids.indexOf(id)); playList(ids.length?ids:[id],k,ctxName(ctx)); break }
+    case 'playCtx': { const sk=ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null; if(sk&&sk.kind!=='track'){ playSet(sk.url,0,sk.title); openPlayer(); break }
+      playList(ctxIds(ctx),0,ctxName(ctx)); openPlayer(); break }
     case 'shuffleCtx': { const ids=ctxIds(ctx); for(let i=ids.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ids[i],ids[j]]=[ids[j],ids[i]]} playList(ids,0,ctxName(ctx)); openPlayer(); break }
     case 'openPl': openPid=b.dataset.pid; openSrcK=null; switchTab('pl'); break;
     case 'openSrc': openSrcK=+b.dataset.k; openPid=null; switchTab('pl'); break;
