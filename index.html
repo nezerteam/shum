@@ -264,7 +264,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 .lyr-plain{white-space:pre-wrap;font-size:17px;font-weight:500;line-height:1.6;color:var(--bone);padding:20px 22px 120px;overflow-y:auto;height:100%}
 .lyr-msg{padding:60px 22px}
 .lyr-credit{font-size:10px;color:var(--bone-dim);padding:6px 22px 0;display:none}
-#player.lyrics .cover-wrap{width:0;margin:0 auto;opacity:0;flex:0 0 0}
+#player.lyrics .cover-wrap{width:0;min-width:0;height:0;margin:0 auto;opacity:0;flex:0 0 0;overflow:hidden}
 #player.lyrics .cover{transform:rotate(-10deg) scale(.6)}
 #player.lyrics .lyr,#player.lyrics .lyr-credit{display:block}
 #player.lyrics .p-body{justify-content:flex-start;padding-top:0}
@@ -625,13 +625,13 @@ function bindPlayer(k){
   const p=PL[k], E=SC.Widget.Events, w=p.W, mine=()=>k===act;
   w.bind(E.READY,()=>{ const c=p.cb; p.cb=null; c&&c() });
   w.bind(E.PLAY,()=>{ if(!mine()){ if(nextHitOn&&p.ready&&p.id===nextHitId){ adoptNext(k) } else { dbg('stray PLAY on waiting player'); try{w.pause()}catch(e){} return } } dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
-    if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
+    if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation(); loadLyrics()}
     paintPlay();
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
         if(isJunk(m)&&m.dur&&ids.length&&ix<ids.length-1){ dbg('set: skip junk by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
         if(m.id!==P.id){ P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
-        clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
+        loadLyrics(); clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
     clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
   w.bind(E.PAUSE,()=>{ if(!mine()) return; dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
   w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; panelJump(e.currentPosition); P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
@@ -1123,7 +1123,7 @@ function lyrTick(pos){
   const els=$('#lyrIn').children;
   if(i!==lyrIdx){ for(let k=0;k<ls.length;k++){ const e=els[k]; e.classList.toggle('cur',k===i); e.classList.toggle('past',k<i) }
     lyrIdx=i; const e=els[Math.max(0,i)]; const box=$('#lyr');
-    if(e){ const y=e.offsetTop+e.offsetHeight/2-box.clientHeight*.46; $('#lyrIn').style.transform=`translateY(${-Math.max(0,y)}px)` } }
+    if(e){ const y=e.offsetTop+e.offsetHeight/2-box.clientHeight*.3; $('#lyrIn').style.transform=`translateY(${-Math.max(0,y)}px)` } }
   if(i>=0){ const t0=ls[i].t, t1=(ls[i+1]?ls[i+1].t:t0+4000); const p=Math.min(1,Math.max(0,(pos-t0)/Math.max(400,(t1-t0)*.85))); els[i].style.setProperty('--p',p.toFixed(3)) }
 }
 
