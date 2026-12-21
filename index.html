@@ -501,7 +501,7 @@ function sheet(html){$('#sheet').innerHTML='<div class="grab"></div>'+html; $('#
 function closeSheet(){$('#sheet').classList.remove('on'); $('#scrim').classList.remove('on')}
 
 /* ---------- SoundCloud widgets ---------- */
-const OPTS={visual:false,show_artwork:false,color:'#ff3b2f',hide_related:true,show_comments:false,show_user:true,show_reposts:false,show_teaser:false,buying:false,sharing:false,download:false};
+const OPTS={visual:false,show_artwork:false,color:'#ff3b2f',hide_related:true,show_comments:false,show_user:true,show_reposts:false,show_teaser:false,buying:false,sharing:false,download:false,single_active:false};
 const embed=(url,auto)=>'https://w.soundcloud.com/player/?url='+encodeURIComponent(url)+'&'+Object.entries({...OPTS,auto_play:!!auto}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 const hasSC=()=>typeof window.SC!=='undefined'&&SC.Widget;
 let W=null, blockT=null;
@@ -537,11 +537,7 @@ function preloadNext(){
   if(PL[k].id===String(id)&&(PL[k].ready||PL[k].cb)) return;
   dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300) } }) });
 }
-// A tap anywhere lets iPhone "approve" the waiting widget, so it may start later without a tap (end of a track).
-function bless(){ setTimeout(()=>{ // after the tap's own action has run
-  const k=1-act, p=PL[k]; if(!unlocked||!p.W||!p.ready||p.blessed||loading) return; p.blessed=true; dbg('bless next');
-  try{ p.W.setVolume(0); p.W.play(); setTimeout(()=>{ if(PL[act]===p){ p.W.setVolume(100); return } p.W.pause(); p.W.seekTo(0); setTimeout(()=>{ p.W.setVolume(100) },150) },350) }catch(e){} },0) }
-document.addEventListener('touchend',bless,{passive:true}); document.addEventListener('click',bless);
+// (no pre-starting of the waiting widget: on iPhone it is audible and SoundCloud pauses the other player)
 function onReady(){
   if(!W) return; loading=false;
   W.getCurrentSound(s=>{const m=merge(norm(s));
@@ -564,7 +560,7 @@ function playId(id,{from}={}){
   if(q.W&&q.ready&&q.id===P.id){            // next track is already waiting: start it right inside the tap
     const old=PL[act].W; act=k; W=q.W; loading=false; dbg('swap -> '+P.id);
     try{ old&&old.pause() }catch(e){}
-    W.setVolume(100); W.seekTo(0); W.play(); setTimeout(()=>{ if(W===q.W) W.setVolume(100) },520); onReady();
+    W.seekTo(0); W.play(); onReady();
   } else {
     loading=true; dbg('load '+P.id);
     loadInto(act,P.id,true,onReady); W=PL[act].W;
@@ -595,7 +591,7 @@ function toggle(){
   if(!P.id){ startWave(); return }
   if(!W) return;
   userAct=Date.now(); clearTimeout(startT);
-  if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.setVolume(100); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
+  if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
 }
 function armWave(){
   if(W||P.id||!hasSC()) return; const id=pickWave(); if(!id) return;
