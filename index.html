@@ -45,6 +45,17 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px}
+.acct{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border-radius:999px;border:2px solid var(--bone-faint);font-size:12px;font-weight:600;transition:border-color .2s}
+.acct .dot{width:28px;height:28px;border-radius:50%;background:var(--bone);color:var(--ink);display:grid;place-items:center;font-size:13px;font-weight:800}
+.acct.in .dot{background:var(--pink)}
+.acct .st{width:7px;height:7px;border-radius:50%;background:var(--bone-faint);margin-left:-2px}
+.acct .st.ok{background:#7be08a}.acct .st.busy{background:var(--pink);animation:blink 1s infinite}.acct .st.err{background:var(--red)}
+@keyframes blink{50%{opacity:.3}}
+.auth .field{margin-bottom:10px}
+.auth .row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.auth .err{color:var(--red);font-size:13px;margin:8px 0 0;min-height:1em}
+.auth .switch{font-size:13px;color:var(--bone-dim);text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+.auth p{font-size:13px;color:var(--bone-dim);line-height:1.5;margin:0 0 14px}
 .logo{font-family:var(--logo);font-size:46px;line-height:1;color:var(--red);transform:rotate(-4deg);letter-spacing:.02em;margin-left:-2px}
 .h2{font-size:15px;font-weight:700;margin:30px 0 12px;display:flex;align-items:baseline;gap:10px}
 .h2 .scr{font-family:var(--hand);font-weight:500;font-size:20px;color:var(--bone-dim)}
@@ -265,6 +276,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
     <section class="view on" id="v-home">
       <div class="top">
         <div class="logo" aria-label="шум">шум</div>
+        <button class="acct" id="acctBtn" data-act="account"><span class="dot">?</span><span id="acctLbl">Войти</span><span class="st" id="acctSt"></span></button>
       </div>
       <button class="wave" id="waveHero" data-act="wave">
         <div class="wave-title">Моя<br>волна</div>
@@ -365,6 +377,7 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 <div id="scan-box"><iframe id="scanw" title="" aria-hidden="true" tabindex="-1" allow="autoplay"></iframe></div>
 
 <script src="https://w.soundcloud.com/player/api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
 'use strict';
@@ -402,7 +415,8 @@ const blank=()=>({tracks:{},likes:[],playlists:[],sources:[],station:[],recent:[
 let S=blank();
 try{const raw=localStorage.getItem(KEY); if(raw) S=Object.assign(blank(),JSON.parse(raw));}catch(e){}
 let LC={}; try{LC=JSON.parse(localStorage.getItem(LKEY)||'{}')}catch(e){}
-let saveT; function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250)}
+let saveT; function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250); if(!applyingRemote){SY.dirty=true; saveSync(); schedulePush()}}
+let applyingRemote=false;
 function saveLC(){const k=Object.keys(LC); if(k.length>80) k.slice(0,k.length-80).forEach(x=>delete LC[x]); try{localStorage.setItem(LKEY,JSON.stringify(LC))}catch(e){}}
 
 /* ---------- track meta ---------- */
@@ -768,6 +782,10 @@ document.addEventListener('click',e=>{
   const id=b.dataset.id, ctx=b.dataset.ctx;
   switch(a){
     case 'tab': switchTab(b.dataset.tab); break;
+    case 'account': accountSheet(); break;
+    case 'authMode': authSheet(b.dataset.mode); break;
+    case 'logout': sb&&sb.auth.signOut(); closeSheet(); toast('Ты вышел. Коллекция осталась на этом устройстве.'); break;
+    case 'syncNow': closeSheet(); pull(true); break;
     case 'wave': if(P.mode==='wave'&&P.id){toggle()} else startWave(); break;
     case 'toggle': toggle(); break;
     case 'next': next(false); break;
@@ -824,6 +842,105 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#sheet').cl
 if('mediaSession' in navigator){ try{ navigator.mediaSession.setActionHandler('nexttrack',()=>next(false)); navigator.mediaSession.setActionHandler('previoustrack',prev); navigator.mediaSession.setActionHandler('play',()=>W&&W.play()); navigator.mediaSession.setActionHandler('pause',()=>W&&W.pause()) }catch(e){} }
 
 /* ---------- boot ---------- */
+/* ---------- account & sync (Supabase) ---------- */
+const SB_URL='https://qyaqpqenuwvmwyutyjcm.supabase.co', SB_KEY='sb_publishable_uf9FyE0D9KiLw7UVwLB9gg_thjTQ9Xx';
+const sb=(window.supabase&&supabase.createClient)?supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let user=null, pushT=null, syncState='idle';
+let SY={lastSync:0,dirty:false,uid:null}; try{Object.assign(SY,JSON.parse(localStorage.getItem('shum.sync')||'{}'))}catch(e){}
+function saveSync(){try{localStorage.setItem('shum.sync',JSON.stringify(SY))}catch(e){}}
+function setSync(st){syncState=st; paintAcct()}
+function paintAcct(){
+  const b=$('#acctBtn'); if(!b) return; b.classList.toggle('in',!!user);
+  b.querySelector('.dot').textContent=user?(user.email||'?').charAt(0).toUpperCase():'?';
+  $('#acctLbl').textContent=user?'Аккаунт':'Войти';
+  const st=$('#acctSt'); st.className='st'+(user?(syncState==='busy'?' busy':syncState==='err'?' err':' ok'):'');
+}
+const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent'];
+const snapshot=()=>{const o={}; SYNC_KEYS.forEach(k=>o[k]=S[k]); return o};
+function uniq(a){return [...new Set(a)]}
+function mergeData(loc,rem){ // union of both sides, used only when both changed
+  const o={};
+  o.tracks=Object.assign({},loc.tracks||{}); for(const [k,v] of Object.entries(rem.tracks||{})) o.tracks[k]=Object.assign({},o.tracks[k]||{},v);
+  o.likes=uniq([...(rem.likes||[]),...(loc.likes||[])]);
+  const pl=new Map(); (rem.playlists||[]).forEach(p=>pl.set(p.id,{...p})); (loc.playlists||[]).forEach(p=>{const r=pl.get(p.id); if(r) r.ids=uniq([...r.ids,...p.ids]); else pl.set(p.id,{...p})}); o.playlists=[...pl.values()];
+  const sr=new Map(); (rem.sources||[]).forEach(x=>sr.set(x.url,x)); (loc.sources||[]).forEach(x=>{if(!sr.has(x.url)) sr.set(x.url,x)}); o.sources=[...sr.values()];
+  o.station=uniq([...(rem.station||[]),...(loc.station||[])]).slice(-400);
+  o.score=Object.assign({},loc.score||{},rem.score||{});
+  o.recent=uniq([...(loc.recent||[]),...(rem.recent||[])]).slice(0,40);
+  return o;
+}
+function applyRemote(data){ applyingRemote=true; SYNC_KEYS.forEach(k=>{ if(data[k]!==undefined) S[k]=data[k] }); save(); applyingRemote=false; renderLists(); paintTrack() }
+async function push(){
+  if(!sb||!user) return; clearTimeout(pushT); setSync('busy');
+  const {data,error}=await sb.from('collections').upsert({user_id:user.id,data:snapshot(),updated_at:new Date().toISOString()}).select('updated_at').single();
+  if(error){setSync('err'); return}
+  SY.lastSync=Date.parse(data.updated_at); SY.dirty=false; SY.uid=user.id; saveSync(); setSync('ok');
+}
+function schedulePush(){ if(!user) return; clearTimeout(pushT); pushT=setTimeout(push,1500) }
+async function pull(loud){
+  if(!sb||!user) return; setSync('busy');
+  if(SY.uid&&SY.uid!==user.id){ SY.lastSync=0; SY.dirty=true } // другой аккаунт на этом устройстве
+  const {data,error}=await sb.from('collections').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+  if(error){setSync('err'); if(loud) toast('Не получилось синхронизировать. Проверь интернет.'); return}
+  if(!data){ await push(); if(loud) toast('Коллекция сохранена в аккаунт.'); return }
+  const remT=Date.parse(data.updated_at), remoteNewer=remT>SY.lastSync;
+  if(remoteNewer&&SY.dirty){ applyRemote(mergeData(snapshot(),data.data||{})); await push(); if(loud) toast('Объединил коллекцию с этого устройства и из аккаунта.') }
+  else if(remoteNewer){ applyRemote(data.data||{}); SY.lastSync=remT; SY.dirty=false; SY.uid=user.id; saveSync(); setSync('ok'); if(loud) toast('Коллекция обновлена из аккаунта.') }
+  else if(SY.dirty){ await push(); if(loud) toast('Синхронизировано.') }
+  else { setSync('ok'); if(loud) toast('Всё уже синхронизировано.') }
+}
+function accountSheet(){
+  if(!sb){toast('Не загрузился модуль входа. Проверь интернет и открой приложение заново.');return}
+  if(!user) return authSheet('in');
+  sheet(`<h3>${esc(user.email)}</h3><p class="dim" style="font-size:13px;margin:0 0 6px">Лайки, плейлисты и источники сохраняются в аккаунт и появляются на всех устройствах, где ты вошёл.</p>
+    <button class="opt" data-act="syncNow">${ic('wave')}Синхронизировать сейчас</button>
+    <button class="opt danger" data-act="logout">${ic('x')}Выйти</button>`);
+}
+function authSheet(mode){
+  const up=mode==='up';
+  sheet(`<div class="auth"><h3>${up?'Регистрация':'Вход'}</h3>
+    <p>${up?'Создай аккаунт, чтобы коллекция была и на телефоне, и на компе.':'Войди, и твоя коллекция подтянется на это устройство.'}</p>
+    <form data-form="auth" data-mode="${up?'up':'in'}" autocomplete="on">
+      <div class="field"><input id="authEmail" type="email" placeholder="Почта" autocomplete="email" required></div>
+      <div class="field"><input id="authPass" type="password" placeholder="${up?'Пароль, от 6 символов':'Пароль'}" autocomplete="${up?'new-password':'current-password'}" minlength="6" required></div>
+      <div class="err" id="authErr"></div>
+      <div class="row"><button class="btn" type="submit" id="authGo">${up?'Создать аккаунт':'Войти'}</button>
+      <button type="button" class="switch" data-act="authMode" data-mode="${up?'in':'up'}">${up?'Уже есть аккаунт':'Нет аккаунта? Регистрация'}</button></div>
+    </form></div>`);
+}
+const authErrText=e=>{const m=(e&&e.message||'').toLowerCase();
+  if(m.includes('invalid login')) return 'Неверная почта или пароль.';
+  if(m.includes('already registered')||m.includes('already been registered')) return 'Такая почта уже зарегистрирована. Попробуй войти.';
+  if(m.includes('not confirmed')) return 'Почта не подтверждена. Открой письмо от Supabase и нажми ссылку.';
+  if(m.includes('password')) return 'Пароль слишком простой: нужно минимум 6 символов.';
+  if(m.includes('not authorized')||m.includes('sending')) return 'Не удалось отправить письмо для подтверждения. Владельцу приложения нужно выключить подтверждение почты в Supabase.';
+  if(m.includes('rate')) return 'Слишком много попыток. Подожди пару минут.';
+  if(m.includes('failed to fetch')||m.includes('network')) return 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.';
+  return 'Не получилось: '+(e&&e.message||'неизвестная ошибка');};
+async function doAuth(f){
+  const email=$('#authEmail').value.trim(), pass=$('#authPass').value, err=$('#authErr'), go=$('#authGo'); err.textContent=''; go.disabled=true; go.style.opacity=.6;
+  try{
+    if(f.dataset.mode==='up'){
+      const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin+location.pathname}});
+      if(error) throw error;
+      if(!data.session){ err.style.color='var(--bone)'; err.textContent='Почти готово: открой письмо от Supabase и нажми ссылку. Потом войди здесь.'; return }
+      closeSheet(); toast('Аккаунт создан. Коллекция сохраняется в него.');
+    }else{
+      const {error}=await sb.auth.signInWithPassword({email,password:pass}); if(error) throw error;
+      closeSheet(); toast('Ты вошёл. Синхронизирую коллекцию…');
+    }
+  }catch(e){ err.style.color=''; err.textContent=authErrText(e) }
+  finally{ go.disabled=false; go.style.opacity='' }
+}
+document.addEventListener('submit',e=>{ if(e.target.dataset.form==='auth'){ e.preventDefault(); e.stopImmediatePropagation(); doAuth(e.target) } },true);
+if(sb){
+  sb.auth.onAuthStateChange((ev,session)=>{ const was=user&&user.id; user=session?session.user:null; paintAcct();
+    if(user&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&was!==user.id) pull(false);
+    if(!user){ clearTimeout(pushT); setSync('idle') } });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&user) pull(false); else if(document.visibilityState==='hidden'&&user&&SY.dirty) push() });
+}
+paintAcct();
+
 paintTrack(); paintPlay(); renderLists(); requestAnimationFrame(tick);
 // fill in tracks we only know by id, a few at a time, in the background
 setTimeout(async()=>{ const stubs=pool().filter(i=>!(S.tracks[i]&&S.tracks[i].title)).slice(0,6); for(const i of stubs){ try{ const l=await scan('https://api.soundcloud.com/tracks/'+i); l.map(norm).filter(Boolean).forEach(m=>merge(m)); save(); renderLists() }catch(e){} } },6000);
