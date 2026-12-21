@@ -1144,10 +1144,15 @@ const STARTER=[
   {v:3,title:'SALUKI',url:'https://soundcloud.com/nesatyi'},
   {v:3,title:'Miyagi & Andy Panda: все треки',url:'https://soundcloud.com/user-325076891/sets/miyagi-andy-panda-all-songs-1'},
   {v:3,title:'Hajime Records',url:'https://soundcloud.com/hajime-records'},
-  {v:3,title:'Ру-саундклауд: подборка',url:'https://soundcloud.com/user-279111066/sets/rusoundcloud'}
+  {v:3,title:'Ру-саундклауд: подборка',url:'https://soundcloud.com/user-279111066/sets/rusoundcloud'},
+  {v:4,title:'dabbackwood',url:'https://soundcloud.com/dabbackwood'},
+  {v:4,title:'dabbackwood: станция',url:'https://soundcloud.com/discover/sets/artist-stations:1270163143'},
+  {v:4,title:'THRILL PILL',url:'https://soundcloud.com/thrillpill'},
+  {v:4,title:'163ONMYNECK',url:'https://soundcloud.com/163onme'},
+  {v:4,title:'FEARMUCH (KYIVSTONER)',url:'https://soundcloud.com/kyivstoner'}
 ];
 function seedStarter(){
-  const have=S.seeded||0, V=3; if(have>=V) return; S.seeded=V;
+  const have=S.seeded||0, V=4; if(have>=V) return; S.seeded=V;
   STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
   save(); renderLists();
 }
