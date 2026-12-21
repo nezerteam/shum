@@ -530,17 +530,22 @@ function slugTitle(u){const parts=u.replace('https://soundcloud.com/','').split(
 async function addSource(raw){
   const url=cleanUrl(raw); if(!isSC(url)){toast('Это не похоже на ссылку SoundCloud. Скопируй ссылку на трек или плейлист из приложения SoundCloud.');return}
   if(S.sources.some(s=>s.url===url)){toast('Эта ссылка уже есть в источниках.');return}
-  const src={url,title:slugTitle(url),ids:[],status:'scan',kind:/\/sets\//.test(url)?'set':(url.split('/').length>4?'track':'user'),added:Date.now()};
+  const src={url,title:slugTitle(url),ids:[],status:'scan',kind:srcKind(url),added:Date.now()};
   S.sources.unshift(src); save(); renderLists(); toast('Читаю ссылку…',2000);
+  scanSource(src,true);
+}
+const srcKind=url=>/\/sets\/|\/discover\//.test(url)?'set':(url.split('/').length>4?'track':'user');
+async function scanSource(src,loud){
+  src.status='scan';
   try{
-    const list=await scan(url);
+    const list=await scan(src.url);
     const ms=list.map(norm).filter(Boolean).map(m=>merge(m));
     src.ids=[...new Set(ms.map(m=>m.id))]; src.status='ok';
-    if(src.kind==='track'&&ms[0]){const p=parse(ms[0]); src.title=p.title; src.sub=p.artist}
+    if(src.kind==='track'&&ms[0]&&!src.starter){const p=parse(ms[0]); src.title=p.title; src.sub=p.artist}
     src.art=(ms.find(m=>m.art)||{}).art||''; save(); renderLists();
-    toast(src.ids.length>1?`Добавлено: ${src.ids.length} треков. Они уже в волне.`:'Трек добавлен в источники и в волну.');
-  }catch(e){ src.status='fail'; save(); renderLists();
-    toast(String(url).includes('on.soundcloud.com')?'Короткие ссылки не читаются. Открой ссылку в браузере и скопируй полный адрес soundcloud.com/…':'Не получилось прочитать ссылку. Проверь, что трек или плейлист открыт для всех.',6000)}
+    if(loud) toast(src.ids.length>1?`Добавлено: ${src.ids.length} треков. Они уже в волне.`:'Трек добавлен в источники и в волну.');
+  }catch(e){ src.status='fail'; save(); renderLists(); if(!loud) return;
+    toast(String(src.url).includes('on.soundcloud.com')?'Короткие ссылки не читаются. Открой ссылку в браузере и скопируй полный адрес soundcloud.com/…':'Не получилось прочитать ссылку. Проверь, что трек или плейлист открыт для всех.',6000)}
 }
 
 /* ---------- wave ---------- */
@@ -813,7 +818,7 @@ document.addEventListener('click',e=>{
     case 'delPl': { const p=S.playlists.find(x=>x.id===b.dataset.pid); if(!p)break; sheet(`<h3>Удалить «${esc(p.name)}»?</h3><p class="dim" style="font-size:13px;margin:0 0 10px">Треки останутся в коллекции, пропадёт только сам плейлист.</p><button class="opt danger" data-act="delPlYes" data-pid="${p.id}">${ic('trash')}Удалить</button><button class="opt" data-act="closeSheet">${ic('x')}Оставить</button>`); break }
     case 'delPlYes': S.playlists=S.playlists.filter(x=>x.id!==b.dataset.pid); save(); closeSheet(); switchTab('coll'); collSeg='pls'; document.querySelectorAll('#collSeg button').forEach(x=>x.classList.toggle('on',x.dataset.seg==='pls')); renderColl(); toast('Плейлист удалён.'); break;
     case 'srcMenu': { const k=+b.dataset.k, s=S.sources[k]; if(!s)break; sheet(`<h3>${esc(s.title)}</h3><button class="opt" data-act="rescan" data-k="${k}">${ic('link')}Перечитать ссылку</button><button class="opt danger" data-act="delSrc" data-k="${k}">${ic('trash')}Убрать источник</button>`); break }
-    case 'rescan': { const k=+b.dataset.k, s=S.sources[k]; closeSheet(); if(!s)break; S.sources.splice(k,1); addSource(s.url); break }
+    case 'rescan': { const k=+b.dataset.k, s=S.sources[k]; closeSheet(); if(!s)break; renderLists(); scanSource(s,true); break }
     case 'delSrc': S.sources.splice(+b.dataset.k,1); save(); closeSheet(); renderLists(); toast('Источник убран.'); break;
     case 'menuLike': toggleLike(b.dataset.id); closeSheet(); break;
     case 'menuAdd': addToSheet(b.dataset.id); break;
@@ -842,6 +847,26 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#sheet').cl
 if('mediaSession' in navigator){ try{ navigator.mediaSession.setActionHandler('nexttrack',()=>next(false)); navigator.mediaSession.setActionHandler('previoustrack',prev); navigator.mediaSession.setActionHandler('play',()=>W&&W.play()); navigator.mediaSession.setActionHandler('pause',()=>W&&W.pause()) }catch(e){} }
 
 /* ---------- boot ---------- */
+/* ---------- starter set ---------- */
+const STARTER=[
+  {title:'Пошлая Молли',url:'https://soundcloud.com/poshlaymolliii'},
+  {title:'Пошлая Молли: станция',url:'https://soundcloud.com/discover/sets/artist-stations:778706608'},
+  {title:'SCALLY MILANO',url:'https://soundcloud.com/scallymilano-sc'},
+  {title:'BUSHIDO ZHO',url:'https://soundcloud.com/bushido-zhoas'},
+  {title:'YUNG TRAPPA: все треки',url:'https://soundcloud.com/routi-20148378/sets/yung-trappa-vse-treki'},
+  {title:'YUNG TRAPPA',url:'https://soundcloud.com/yung-trappa'},
+  {title:'Big Baby Tape',url:'https://soundcloud.com/tapeboss'},
+  {title:'Big Baby Tape: станция',url:'https://soundcloud.com/discover/sets/artist-stations:974528122'},
+  {title:'OG Buda',url:'https://soundcloud.com/ogbuda'},
+  {title:'kizaru',url:'https://soundcloud.com/kizaru_hf'}
+];
+function seedStarter(){
+  if((S.seeded||0)>=1) return; S.seeded=1;
+  STARTER.forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
+  save(); renderLists();
+}
+function scanPending(){ S.sources.filter(s=>s.status==='scan').forEach(s=>scanSource(s,false)) }
+
 /* ---------- account & sync (Supabase) ---------- */
 const SB_URL='https://qyaqpqenuwvmwyutyjcm.supabase.co', SB_KEY='sb_publishable_uf9FyE0D9KiLw7UVwLB9gg_thjTQ9Xx';
 const sb=(window.supabase&&supabase.createClient)?supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
@@ -855,7 +880,7 @@ function paintAcct(){
   $('#acctLbl').textContent=user?'Аккаунт':'Войти';
   const st=$('#acctSt'); st.className='st'+(user?(syncState==='busy'?' busy':syncState==='err'?' err':' ok'):'');
 }
-const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent'];
+const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent','seeded'];
 const snapshot=()=>{const o={}; SYNC_KEYS.forEach(k=>o[k]=S[k]); return o};
 function uniq(a){return [...new Set(a)]}
 function mergeData(loc,rem){ // union of both sides, used only when both changed
@@ -867,6 +892,7 @@ function mergeData(loc,rem){ // union of both sides, used only when both changed
   o.station=uniq([...(rem.station||[]),...(loc.station||[])]).slice(-400);
   o.score=Object.assign({},loc.score||{},rem.score||{});
   o.recent=uniq([...(loc.recent||[]),...(rem.recent||[])]).slice(0,40);
+  o.seeded=Math.max(loc.seeded||0,rem.seeded||0);
   return o;
 }
 function applyRemote(data){ applyingRemote=true; SYNC_KEYS.forEach(k=>{ if(data[k]!==undefined) S[k]=data[k] }); save(); applyingRemote=false; renderLists(); paintTrack() }
@@ -941,7 +967,9 @@ if(sb){
 }
 paintAcct();
 
+seedStarter();
 paintTrack(); paintPlay(); renderLists(); requestAnimationFrame(tick);
+setTimeout(scanPending,1200);
 // fill in tracks we only know by id, a few at a time, in the background
 setTimeout(async()=>{ const stubs=pool().filter(i=>!(S.tracks[i]&&S.tracks[i].title)).slice(0,6); for(const i of stubs){ try{ const l=await scan('https://api.soundcloud.com/tracks/'+i); l.map(norm).filter(Boolean).forEach(m=>merge(m)); save(); renderLists() }catch(e){} } },6000);
 })();
