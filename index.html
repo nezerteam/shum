@@ -632,7 +632,7 @@ const embed=(url,auto)=>'https://w.soundcloud.com/player/?url='+encodeURICompone
 const hasSC=()=>typeof window.SC!=='undefined'&&SC.Widget;
 let W=null, blockT=null;
 const P={id:null,playing:false,pos:0,dur:0,at:0,queue:[],idx:-1,mode:'list',from:'',listen:0,skipPenalty:true,armed:false,nextId:null};
-let unlocked=!!window.NefAndroid; const PC={x:33,y:33}; // where the widget's own play button sits
+let unlocked=!!window.NefAndroid||/nefshum-desktop/.test(navigator.userAgent); const PC={x:33,y:33}; // where the widget's own play button sits
 // Two widgets: one plays, the other already holds the next track, so a tap can start it instantly (iPhone needs that).
 const PL=[{f:'#scw',hit:'#scHit',W:null,id:null,ready:false,blessed:false,cb:null},{f:'#scw2',hit:'#scHit2',W:null,id:null,ready:false,blessed:false,cb:null}];
 let act=0;

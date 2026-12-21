@@ -1,0 +1,39 @@
+{
+  "name": "nefshum",
+  "productName": "nefshum",
+  "version": "1.0.0",
+  "description": "nefshum — музыкальный плеер",
+  "author": "nezerteam",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "kz.nefshum.app",
+    "productName": "nefshum",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "icon.png"],
+    "icon": "icon.png",
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "nefshum-Setup.${ext}"
+    },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "artifactName": "nefshum-mac.${ext}",
+      "category": "public.app-category.music",
+      "identity": null
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "artifactName": "nefshum-linux.${ext}",
+      "category": "Audio"
+    }
+  }
+}
