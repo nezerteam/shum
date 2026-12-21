@@ -423,7 +423,10 @@ function saveLC(){const k=Object.keys(LC); if(k.length>80) k.slice(0,k.length-80
 /* ---------- track meta ---------- */
 function artUrl(s){const u=s.artwork_url||(s.user&&s.user.avatar_url)||''; return u?u.replace('-large.','-t500x500.'):''}
 function norm(s){if(!s||!s.id)return null; const m={id:String(s.id)}; if(s.title)m.title=s.title; if(s.user&&s.user.username)m.user=s.user.username;
-  const a=artUrl(s); if(a)m.art=a; if(s.permalink_url)m.url=s.permalink_url; if(s.duration)m.dur=s.duration; return m}
+  const a=artUrl(s); if(a)m.art=a; if(s.permalink_url)m.url=s.permalink_url; if(s.duration)m.dur=s.duration;
+  if(s.playback_count!=null)m.plays=s.playback_count; if(s.access)m.access=s.access; if(s.user&&s.user.id)m.uid=String(s.user.id); return m}
+const JUNK_RE=/(^|[\s(\[\-_|\/])(pre|pre-?save|presave|snippet|сниппет|превью|preview|пре)(?=$|[\s)\]\-_|.!,\/])/i;
+function isJunk(m){ return !!m && ((m.dur&&m.dur<60000) || m.access==='preview' || m.access==='blocked' || JUNK_RE.test(m.title||'')) }
 function merge(m,extra){if(!m)return null; const o=S.tracks[m.id]||{id:m.id}; for(const k in m) if(m[k]) o[k]=m[k]; if(extra)Object.assign(o,extra); S.tracks[m.id]=o; return o}
 function parse(m){ // "Artist - Title (prod. x)" -> {artist,title}
   if(!m)return{artist:'',title:''}; let t=(m.title||'').trim(), a=m.user||'';
@@ -456,32 +459,38 @@ function ensureWidget(url,auto=true){
   if(W) return false;
   const f=$('#scw'); f.src=embed(url,auto); W=SC.Widget(f); const E=SC.Widget.Events;
   W.bind(E.READY,onReady);
-  W.bind(E.PLAY,()=>{P.playing=true;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
+  W.bind(E.PLAY,()=>{P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
     paintPlay()});
-  W.bind(E.PAUSE,()=>{P.playing=false;paintPlay()});
-  W.bind(E.PLAY_PROGRESS,e=>{P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
-  W.bind(E.FINISH,()=>{P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
-  W.bind(E.ERROR,()=>{toast('Этот трек не играет: его удалили или закрыли. Включаю следующий.'); setTimeout(()=>next(true),1400)});
+  W.bind(E.PAUSE,()=>{if(loading) return; P.playing=false;P.switching=false;paintPlay()});
+  W.bind(E.PLAY_PROGRESS,e=>{if(loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
+  W.bind(E.FINISH,()=>{ if(loading) return;P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
+  W.bind(E.ERROR,()=>{ loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
   return true;
 }
 function onReady(){
-  if(!W) return;
-  W.getCurrentSound(s=>{const m=merge(norm(s)); if(m&&P.id&&m.id!==P.id){ /* url resolved to a different id */ }
+  if(!W) return; loading=false;
+  W.getCurrentSound(s=>{const m=merge(norm(s));
+    if(m&&P.id===m.id&&isJunk(m)&&!P.armed){ dropTrack(m.id); next(true); return }
     if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}});
   W.getDuration(d=>{if(d)P.dur=d});
 }
 function playId(id,{from}={}){
   if(!id) return;
-  P.id=String(id); P.pos=0; P.playing=false; P.armed=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
+  const was=P.playing||P.switching;
+  P.id=String(id); P.pos=0; P.playing=false; P.switching=was&&unlocked; P.armed=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
   if(from!==undefined) P.from=from;
   S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
   paintTrack(); paintPlay(); loadLyrics(); renderLists();
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет и открой приложение заново.');return}
-  const url=turl(P.id);
-  if(!ensureWidget(url)) W.load(url,{...OPTS,auto_play:true,callback:onReady});
-  clearTimeout(blockT); blockT=setTimeout(()=>{if(!P.playing) iosHint()},4200);
+  loading=true; clearTimeout(loadT);
+  const go=()=>{ const url=turl(P.id); if(!ensureWidget(url)) W.load(url,{...OPTS,auto_play:true,callback:onReady}) };
+  if(W) loadT=setTimeout(go,200); else go();   // quick double-skips load only the last track
+  clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; if(!unlocked){ iosHint(); return }
+    if(W) W.play(); setTimeout(()=>{ if(!P.playing&&P.id) { P.switching=false; paintPlay(); toast('Трек долго грузится. Можно переключить на следующий.') } },4000) },5500);
 }
+let loading=false, loadT=null, errRun=0;
+function dropTrack(id){ id=String(id); S.station=S.station.filter(x=>x!==id); S.sources.forEach(x=>{x.ids=x.ids.filter(y=>y!==id)}); save() }
 function iosHint(){
   unlocked=false; openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
   toast('iPhone просит подтвердить звук. Нажми play ещё раз.',5000);
@@ -562,34 +571,43 @@ async function scanSource(src,loud){
   try{
     const list=await scan(src.url);
     const ms=list.map(norm).filter(Boolean).map(m=>merge(m));
-    src.ids=[...new Set(ms.map(m=>m.id))]; src.status='ok'; setTimeout(armWave,0);
+    src.ids=[...new Set(ms.filter(m=>!isJunk(m)).map(m=>m.id))]; src.status='ok'; setTimeout(armWave,0);
+    if(src.kind==='user'){ const c={}; ms.forEach(m=>{if(m.uid)c[m.uid]=(c[m.uid]||0)+1}); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; if(top) setTimeout(()=>artistStation(top),500) }
     if(src.kind==='track'&&ms[0]&&!src.starter){const p=parse(ms[0]); src.title=p.title; src.sub=p.artist}
     src.art=(ms.find(m=>m.art)||{}).art||''; save(); renderLists();
     if(loud) toast(src.ids.length>1?`Добавлено: ${src.ids.length} треков. Они уже в волне.`:'Трек добавлен в источники и в волну.');
-  }catch(e){ src.status='fail'; save(); renderLists(); if(!loud) return;
+  }catch(e){ if(src.starter){ S.sources=S.sources.filter(x=>x!==src); save(); renderLists(); return }
+    src.status='fail'; save(); renderLists(); if(!loud) return;
     toast(String(src.url).includes('on.soundcloud.com')?'Короткие ссылки не читаются. Открой ссылку в браузере и скопируй полный адрес soundcloud.com/…':'Не получилось прочитать ссылку. Проверь, что трек или плейлист открыт для всех.',6000)}
 }
 
 /* ---------- wave ---------- */
-function pool(){const s=new Set(); S.sources.forEach(x=>x.ids.forEach(i=>s.add(i))); S.station.forEach(i=>s.add(i)); S.likes.forEach(i=>s.add(i)); S.playlists.forEach(p=>p.ids.forEach(i=>s.add(i))); return [...s]}
+function pool(){const s=new Set(); S.sources.forEach(x=>x.ids.forEach(i=>s.add(i))); S.station.forEach(i=>s.add(i)); S.likes.forEach(i=>s.add(i)); S.playlists.forEach(p=>p.ids.forEach(i=>s.add(i))); return [...s].filter(i=>!isJunk(S.tracks[i]))}
+const popW=m=>m.plays==null?.7:Math.pow(Math.log10(m.plays+10)/4,1.6); // 10k plays ≈ 1, 1M ≈ 1.9, 100 ≈ .3
 function bump(id,d){const k=akey(id); S.score[k]=Math.max(-6,Math.min(8,(S.score[k]||0)+d)); save()}
 function pickWave(){
   const all=pool(); if(!all.length) return null;
   const recent=new Set(S.recent.slice(0,Math.min(25,Math.floor(all.length*.6)))); if(P.id) recent.add(P.id);
   let cand=all.filter(i=>!recent.has(i)); if(!cand.length) cand=all.filter(i=>i!==P.id); if(!cand.length) cand=all;
   const likes=new Set(S.likes); let lastArtist=P.id?akey(P.id):'';
-  const w=cand.map(i=>{const m=S.tracks[i]||{}; let x=Math.exp(.55*(S.score[akey(i)]||0)); if(likes.has(i))x*=1.7; if(m.st)x*=1.15; if(akey(i)===lastArtist)x*=.45; return x});
+  const w=cand.map(i=>{const m=S.tracks[i]||{}; let x=Math.exp(.55*(S.score[akey(i)]||0))*popW(m); if(likes.has(i))x*=1.7; if(m.st)x*=1.15; if(akey(i)===lastArtist)x*=.45; return x});
   let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let k=0;k<cand.length;k++){r-=w[k]; if(r<=0) return cand[k]} return cand[cand.length-1];
 }
-let lastStation=0;
-function maybeStation(seed,force){
-  const now=Date.now(); if(!force&&now-lastStation<150000) return; lastStation=now;
-  seed=seed||P.id||S.likes[0]; if(!seed) return;
-  scan('https://soundcloud.com/discover/sets/track-stations:'+seed).then(list=>{
-    const ms=list.map(norm).filter(Boolean); if(!ms.length) return;
+function addStation(url){
+  return scan(url).then(list=>{
+    const ms=list.map(norm).filter(Boolean).filter(m=>!isJunk(m)); if(!ms.length) return;
     ms.forEach(m=>merge(m,{st:1})); const set=new Set(S.station); ms.forEach(m=>set.add(m.id));
-    S.station=[...set].slice(-400); save();
+    S.station=[...set].slice(-800); save();
   }).catch(()=>{});
+}
+const scannedArtists=new Set();
+function artistStation(uid){ if(!uid||scannedArtists.has(uid)) return; scannedArtists.add(uid); addStation('https://soundcloud.com/discover/sets/artist-stations:'+uid) }
+let lastStation=0, stationFlip=false;
+function maybeStation(seed,force){
+  const now=Date.now(); if(!force&&now-lastStation<60000) return; lastStation=now;
+  seed=seed||P.id||S.likes[0]; if(!seed) return;
+  stationFlip=!stationFlip; const m=S.tracks[seed]||{};
+  if(stationFlip||!m.uid) addStation('https://soundcloud.com/discover/sets/track-stations:'+seed); else artistStation(m.uid);
 }
 function startWave(quiet){
   const all=pool();
@@ -705,7 +723,7 @@ function paintTrack(){
   if('mediaSession' in navigator&&has&&m.title){ try{navigator.mediaSession.metadata=new MediaMetadata({title:p.title,artist:p.artist,artwork:art?[{src:art,sizes:'500x500',type:'image/jpeg'}]:[]})}catch(e){} }
 }
 function paintPlay(){
-  const pl=P.playing; $('#pPlay').innerHTML=ic(pl?'pause':'play',true); $('#miniPlay').innerHTML=ic(pl?'pause':'play',true);
+  const pl=P.playing||P.switching; $('#pPlay').innerHTML=ic(pl?'pause':'play',true); $('#miniPlay').innerHTML=ic(pl?'pause':'play',true);
   renderHome();
 }
 function paintModes(){ $('#bWave').classList.toggle('on',P.mode==='wave'); renderHome(); paintTrack() }
@@ -884,11 +902,24 @@ const STARTER=[
   {title:'Big Baby Tape',url:'https://soundcloud.com/tapeboss'},
   {title:'Big Baby Tape: станция',url:'https://soundcloud.com/discover/sets/artist-stations:974528122'},
   {title:'OG Buda',url:'https://soundcloud.com/ogbuda'},
-  {title:'kizaru',url:'https://soundcloud.com/kizaru_hf'}
+  {title:'kizaru',url:'https://soundcloud.com/kizaru_hf'},
+  {v:2,title:'OG Buda: все треки',url:'https://soundcloud.com/alex-815761581/sets/og-buda-vse-treki'},
+  {v:2,title:'OG Buda и MAYOT',url:'https://soundcloud.com/masha-338589360/sets/og-buda-mayot'},
+  {v:3,title:'INSTASAMKA',url:'https://soundcloud.com/instasamka'},
+  {v:3,title:'INSTASAMKA: станция',url:'https://soundcloud.com/discover/sets/artist-stations:655340484'},
+  {v:3,title:'Heronwater',url:'https://soundcloud.com/h3ronwat3r'},
+  {v:3,title:'Heronwater: станция',url:'https://soundcloud.com/discover/sets/artist-stations:1182364189'},
+  {v:3,title:'Toxi$',url:'https://soundcloud.com/toxis1'},
+  {v:3,title:'Платина',url:'https://soundcloud.com/platinarnbklub'},
+  {v:3,title:'MACAN',url:'https://soundcloud.com/macan-902354957'},
+  {v:3,title:'SALUKI',url:'https://soundcloud.com/nesatyi'},
+  {v:3,title:'Miyagi & Andy Panda: все треки',url:'https://soundcloud.com/user-325076891/sets/miyagi-andy-panda-all-songs-1'},
+  {v:3,title:'Hajime Records',url:'https://soundcloud.com/hajime-records'},
+  {v:3,title:'Ру-саундклауд: подборка',url:'https://soundcloud.com/user-279111066/sets/rusoundcloud'}
 ];
 function seedStarter(){
-  if((S.seeded||0)>=1) return; S.seeded=1;
-  STARTER.forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
+  const have=S.seeded||0, V=3; if(have>=V) return; S.seeded=V;
+  STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
   save(); renderLists();
 }
 function scanPending(){ S.sources.filter(s=>s.status==='scan').forEach(s=>scanSource(s,false)) }
