@@ -720,12 +720,19 @@ function prev(){
 function seekRel(r){ if(!W||!P.dur) return; const ms=r*P.dur; ourSeek=Date.now(); W.seekTo(ms); P.pos=ms; P.at=performance.now(); }
 // iPhone's lock-screen panel only offers -10/+10 s for the SoundCloud player. A sudden 10 s jump nobody made here = panel button.
 let ourSeek=0, lastJump=0;
+document.addEventListener('visibilitychange',()=>dbg('page '+document.visibilityState));
+addEventListener('pagehide',()=>dbg('pagehide')); addEventListener('pageshow',()=>dbg('pageshow'));
+document.addEventListener('freeze',()=>dbg('freeze')); document.addEventListener('resume',()=>dbg('resume'));
+addEventListener('blur',()=>dbg('blur')); addEventListener('focus',()=>dbg('focus'));
 function panelJump(pos){
-  if(!P.playing||Date.now()-ourSeek<1500||Date.now()-lastJump<1500||!W) return;
+  if(!W) return;
   const jump=(pos-P.pos)-(performance.now()-P.at);
-  if(jump>7000&&jump<13500){ lastJump=Date.now(); dbg('panel +10 -> next');
+  if(Math.abs(jump)>2500) dbg('jump '+(jump/1000).toFixed(1)+'s at '+(pos/1000|0)+'s'+(Date.now()-ourSeek<1500?' (ours)':''));
+  if(!P.playing||Date.now()-ourSeek<1500||Date.now()-lastJump<1500) return;
+  const n=Math.round(jump/10000), off=Math.abs(jump-n*10000);   // one or several ±10 s presses
+  if(n>=1&&n<=6&&off<3500){ lastJump=Date.now(); dbg('panel +10 -> next');
     if(P.mode==='set'){ const d=P.dur||(S.tracks[P.id]||{}).dur; if(d){ ourSeek=Date.now(); W.seekTo(Math.max(0,d-400)) } } else next(false) }
-  else if(jump<-7000&&jump>-13500){ lastJump=Date.now(); dbg('panel -10 -> prev');
+  else if(n<=-1&&n>=-6&&off<3500){ lastJump=Date.now(); dbg('panel -10 -> prev');
     if(P.mode==='set'){ if(pos<6000) W.prev(); else { ourSeek=Date.now(); W.seekTo(0) } } else { ourSeek=Date.now(); W.seekTo(0) } }
 }
 
