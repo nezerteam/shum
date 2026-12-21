@@ -1261,10 +1261,13 @@ const STARTER=[
   {v:4,title:'THRILL PILL',url:'https://soundcloud.com/thrillpill'},
   {v:4,title:'163ONMYNECK',url:'https://soundcloud.com/163onme'},
   {v:4,title:'FEARMUCH (KYIVSTONER)',url:'https://soundcloud.com/kyivstoner'},
-  {v:5,title:'3g0th2002',url:'https://soundcloud.com/3goth2002'}
+  {v:5,title:'3g0th2002',url:'https://soundcloud.com/3goth2002'},
+  {v:6,title:'DK',url:'https://soundcloud.com/dkofficialok'},
+  {v:6,title:'Нкей',url:'https://soundcloud.com/nkiei'},
+  {v:6,title:'Нкей: плейлист',url:'https://soundcloud.com/viola-ebel/sets/nkej'}
 ];
 function seedStarter(){
-  const have=S.seeded||0, V=5; if(have>=V) return; S.seeded=V;
+  const have=S.seeded||0, V=6; if(have>=V) return; S.seeded=V;
   STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
   save(); renderLists();
 }
