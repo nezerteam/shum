@@ -513,7 +513,7 @@ let act=0;
 function bindPlayer(k){
   const p=PL[k], E=SC.Widget.Events, w=p.W, mine=()=>k===act;
   w.bind(E.READY,()=>{ const c=p.cb; p.cb=null; c&&c() });
-  w.bind(E.PLAY,()=>{ if(!mine()) return; dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
+  w.bind(E.PLAY,()=>{ if(!mine()){ if(nextHitOn&&p.ready&&p.id===nextHitId){ adoptNext(k) } else { dbg('stray PLAY on waiting player'); try{w.pause()}catch(e){} return } } dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
     paintPlay();
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
@@ -532,7 +532,18 @@ function loadInto(k,id,auto,cb){
   if(!p.W){ const f=$(p.f); f.src=embed(url,auto); p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
   else p.W.load(url,{...OPTS,auto_play:auto,callback:done});
 }
-let preT=null;
+let preT=null, nextHitOn=false, nextHitId=null;
+function waitingNextId(){ return P.mode==='wave'?P.nextId:(P.mode==='list'?P.queue[P.idx+1]:null) }
+function adoptNext(k){ // the tap went straight into the waiting SoundCloud player: make it the main one
+  const id=PL[k].id; dbg('tap next -> '+id); userAct=Date.now(); nextHitOn=false;
+  if(P.id&&P.mode==='wave'&&P.skipPenalty&&P.pos<30000) bump(P.id,-1.5);
+  if(P.mode==='wave'){ P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; P.nextId=null; maybeStation() } else P.idx++;
+  const old=PL[act].W; act=k; W=PL[k].W; loading=false;
+  P.id=id; P.pos=0; P.dur=(S.tracks[id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true; P.switching=false; P.armed=false;
+  S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
+  setTimeout(()=>{ try{ old&&old.pause() }catch(e){} },60);
+  paintTrack(); loadLyrics(); renderLists(); onReady();
+}
 function nextCandidate(){
   if(P.mode==='wave'){ if(!P.nextId||P.nextId===P.id) P.nextId=pickWave(); return P.nextId }
   return P.queue[P.idx+1]||null;
@@ -541,14 +552,9 @@ function preloadNext(){
   const id=nextCandidate(), k=1-act; if(!id||!hasSC()) return;
   if(PL[k].id===String(id)&&(PL[k].ready||PL[k].pending)) return;
   if(P.mode==='set') return;
-  dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300); return } setTimeout(()=>warm(k),400) }) });
+  dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300); return } }) });
 }
-// Warm-up: start the waiting widget with no tap (iPhone blocks the sound) and stop it, so SoundCloud fetches the stream in advance.
-let lastTouch=0; document.addEventListener('touchstart',()=>{lastTouch=Date.now()},{passive:true}); document.addEventListener('mousedown',()=>{lastTouch=Date.now()});
-function warm(k){ const p=PL[k]; if(k===act||!p.W||!p.ready||p.warm) return;
-  if(Date.now()-lastTouch<2500){ setTimeout(()=>warm(k),1500); return }
-  p.warm=true; p.warming=true; dbg('warm next');
-  try{ p.W.setVolume(0); p.W.play(); setTimeout(()=>{ if(k===act){ p.W.setVolume(100); p.warming=false; return } p.W.pause(); p.W.seekTo(0); setTimeout(()=>{ p.W.setVolume(100); p.warming=false },250) },1300) }catch(e){} }
+// (warm-up removed: on iPhone it left the waiting widget unresponsive)
 let setEndT=null;
 function playSet(url,index,from){
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет.');return}
@@ -624,18 +630,31 @@ function armWave(){
   P.mode='wave'; P.queue=[id]; P.idx=0; P.id=String(id); P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
   loadInto(act,P.id,false); W=PL[act].W; paintTrack(); paintPlay(); paintModes();
 }
+function placeHit(h,t){
+  const r=t&&t.getBoundingClientRect();
+  if(!r||!r.width||r.top>innerHeight+200||r.bottom<0){ h.style.left='-9999px'; return false }
+  const SZ=56; h.style.left=(r.left+r.width/2-SZ/2)+'px'; h.style.top=(r.top+r.height/2-SZ/2)+'px';
+  const f=h.firstElementChild; f.style.left=(SZ/2-PC.x)+'px'; f.style.top=(SZ/2-PC.y)+'px'; return true;
+}
 function positionHit(){
-  PL.forEach((p,k)=>{ if(k!==act){ const h=$(p.hit); if(!h.classList.contains('panel')) h.style.left='-9999px' } });
+  // waiting player (next track) sits under the "next" button
+  const q=PL[1-act], qh=$(q.hit); let nt=null;
+  const sheetOn=$('#sheet').classList.contains('on');
+  nextHitId=waitingNextId();
+  if(!qh.classList.contains('panel')){
+    if(unlocked&&!loading&&P.playing&&q.W&&q.ready&&nextHitId&&q.id===String(nextHitId)&&!sheetOn){
+      if($('#player').classList.contains('open')) nt=document.querySelector('#player .ctrl [data-act=next]');
+      else if(!$('#mini').classList.contains('hide')) nt=document.querySelector('#mini [data-act=next]');
+    }
+    nextHitOn=placeHit(qh,nt);
+  }
   const h=$(PL[act].hit); if(h.classList.contains('panel')) return;
   let t=null;
   if(W&&!unlocked&&!$('#sheet').classList.contains('on')){
     if($('#player').classList.contains('open')) t=$('#pPlay');
     else if($('#v-home').classList.contains('on')) t=$('#waveBtn');
   }
-  const r=t&&t.getBoundingClientRect();
-  if(!r||!r.width||r.top>innerHeight||r.bottom<0){ h.style.left='-9999px'; return }
-  const SZ=56; h.style.left=(r.left+r.width/2-SZ/2)+'px'; h.style.top=(r.top+r.height/2-SZ/2)+'px';
-  const f=h.firstElementChild; f.style.left=(SZ/2-PC.x)+'px'; f.style.top=(SZ/2-PC.y)+'px';
+  placeHit(h,t);
 }
 function playList(ids,start,from){
   ids=ids.filter(Boolean); if(!ids.length) return;
