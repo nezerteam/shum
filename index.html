@@ -514,7 +514,7 @@ function ensureWidget(url,auto=true){
   W.bind(E.PLAY,()=>{P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
     paintPlay()});
-  W.bind(E.PAUSE,()=>{if(loading) return; P.playing=false;P.switching=false;paintPlay()});
+  W.bind(E.PAUSE,()=>{P.playing=false; if(loading) return; P.switching=false;paintPlay()});
   W.bind(E.PLAY_PROGRESS,e=>{if(loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
   W.bind(E.FINISH,()=>{ if(loading) return;P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
   W.bind(E.ERROR,()=>{ loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
@@ -524,7 +524,8 @@ function onReady(){
   if(!W) return; loading=false;
   W.getCurrentSound(s=>{const m=merge(norm(s));
     if(m&&P.id===m.id&&isJunk(m)&&!P.armed){ dropTrack(m.id); next(true); return }
-    if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}});
+    if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}
+    if(!P.armed) ensureStarted() });
   W.getDuration(d=>{if(d)P.dur=d});
 }
 function playId(id,{from}={}){
@@ -537,9 +538,18 @@ function playId(id,{from}={}){
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет и открой приложение заново.');return}
   loading=true; clearTimeout(loadT);
   const go=()=>{ const url=turl(P.id); if(!ensureWidget(url)) W.load(url,{...OPTS,auto_play:true,callback:onReady}) };
-  if(W) loadT=setTimeout(go,200); else go();   // quick double-skips load only the last track
-  clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; if(!unlocked){ iosHint(); return }
-    if(W) W.play(); setTimeout(()=>{ if(!P.playing&&P.id) { P.switching=false; paintPlay(); toast('Трек долго грузится. Можно переключить на следующий.') } },4000) },5500);
+  if(W) loadT=setTimeout(go,120); else go();   // quick double-skips load only the last track
+  clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing||!P.id) return; if(!unlocked){ iosHint(); return }
+    P.switching=false; paintPlay(); toast('Трек долго грузится. Нажми play или переключи на следующий.') },9000);
+}
+let startT=null;
+function ensureStarted(){ // if the widget did not start the new track by itself, start it
+  clearTimeout(startT);
+  startT=setTimeout(()=>{ if(P.playing||!W) return;
+    W.isPaused(paused=>{ if(!paused){P.playing=true; P.switching=false; paintPlay(); return} W.play();
+      startT=setTimeout(()=>{ if(P.playing) return; W.play();
+        startT=setTimeout(()=>{ if(P.playing) return; P.switching=false; unlocked=false; paintPlay(); clearTimeout(blockT);
+          toast('iPhone просит подтвердить звук. Нажми play один раз.',4500) },2200) },1200) }) },700);
 }
 let loading=false, loadT=null, errRun=0;
 function dropTrack(id){ id=String(id); S.station=S.station.filter(x=>x!==id); S.sources.forEach(x=>{x.ids=x.ids.filter(y=>y!==id)}); save() }
@@ -551,7 +561,8 @@ function checkStarted(ms){ clearTimeout(blockT); blockT=setTimeout(()=>{ if(!P.p
 function toggle(){
   if(!P.id){ startWave(); return }
   if(!W) return;
-  if(P.armed||!P.playing){ W.play(); checkStarted(2500) } else W.pause();
+  if(P.armed){ W.play(); checkStarted(2500); return }
+  W.isPaused(paused=>{ if(paused){ W.play(); checkStarted(2500) } else { W.pause() } });
 }
 function armWave(){
   if(W||P.id||!hasSC()) return; const id=pickWave(); if(!id) return;
