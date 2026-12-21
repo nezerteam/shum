@@ -238,13 +238,12 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 #player.lyrics .p-title{font-size:17px}
 #player.lyrics .p-artist{font-size:12px;margin-top:3px}
 
-.src-box{position:absolute;left:12px;right:12px;bottom:calc(var(--safe-b) + 12px);z-index:6;background:var(--concrete-2);border-radius:18px;padding:12px 12px 14px;box-shadow:0 -10px 40px rgba(0,0,0,.5);transform:translateY(calc(100% + 60px));transition:transform .45s var(--ease)}
-.src-box.show{transform:none}
-.src-head{display:flex;align-items:center;justify-content:space-between}
-.src-head .ib{width:40px;height:40px;display:grid;place-items:center;color:var(--bone-dim)}
-.src-box .hand{font-size:19px;color:var(--bone-dim);margin-bottom:6px}
-.src-box iframe{width:100%;height:120px;border:0;border-radius:10px;display:block;background:var(--concrete-2)}
-.src-box.hint{animation:hint 1.2s ease-in-out 3}
+#scHit{position:fixed;left:-9999px;top:0;width:56px;height:56px;overflow:hidden;z-index:95;border-radius:50%;opacity:.015}
+#scHit iframe{position:absolute;left:0;top:0;width:360px;height:166px;border:0}
+#scHit .hit-x{display:none}
+#scHit.panel{left:12px!important;right:12px;top:auto!important;bottom:calc(var(--safe-b) + 12px);width:auto;height:166px;border-radius:16px;opacity:1;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+#scHit.panel iframe{width:100%;left:0!important;top:0!important}
+#scHit.panel .hit-x{display:grid;place-items:center;position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;background:var(--concrete-2);color:var(--bone);z-index:2}
 @keyframes hint{50%{box-shadow:0 0 0 6px var(--red);border-radius:12px}}
 
 /* sheet */
@@ -370,11 +369,8 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
       </div>
     </div>
   </div>
-  <div class="src-box" id="srcBox">
-    <div class="src-head"><div class="hand">нажми play здесь один раз</div><button class="ib" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
-    <iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe>
-  </div>
 </div>
+<div id="scHit"><iframe id="scw" title="Плеер SoundCloud" allow="autoplay; encrypted-media"></iframe><button class="hit-x" data-act="hideSrc" aria-label="Скрыть плеер SoundCloud"><span data-ic="x"></span></button></div>
 
 <div id="scrim" data-act="closeSheet"></div>
 <div id="sheet" role="dialog" aria-modal="true"></div>
@@ -449,17 +445,20 @@ function sheet(html){$('#sheet').innerHTML='<div class="grab"></div>'+html; $('#
 function closeSheet(){$('#sheet').classList.remove('on'); $('#scrim').classList.remove('on')}
 
 /* ---------- SoundCloud widgets ---------- */
-const OPTS={visual:false,show_artwork:true,color:'#ff3b2f',hide_related:true,show_comments:false,show_user:true,show_reposts:false,show_teaser:false,buying:false,sharing:false,download:false};
+const OPTS={visual:false,show_artwork:false,color:'#ff3b2f',hide_related:true,show_comments:false,show_user:true,show_reposts:false,show_teaser:false,buying:false,sharing:false,download:false};
 const embed=(url,auto)=>'https://w.soundcloud.com/player/?url='+encodeURIComponent(url)+'&'+Object.entries({...OPTS,auto_play:!!auto}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 const hasSC=()=>typeof window.SC!=='undefined'&&SC.Widget;
 let W=null, blockT=null;
-const P={id:null,playing:false,pos:0,dur:0,at:0,queue:[],idx:-1,mode:'list',from:'',listen:0,skipPenalty:true};
+const P={id:null,playing:false,pos:0,dur:0,at:0,queue:[],idx:-1,mode:'list',from:'',listen:0,skipPenalty:true,armed:false};
+let unlocked=false; const PC={x:33,y:33}; // where the widget's own play button sits
 
-function ensureWidget(url){
+function ensureWidget(url,auto=true){
   if(W) return false;
-  const f=$('#scw'); f.src=embed(url,true); W=SC.Widget(f); const E=SC.Widget.Events;
+  const f=$('#scw'); f.src=embed(url,auto); W=SC.Widget(f); const E=SC.Widget.Events;
   W.bind(E.READY,onReady);
-  W.bind(E.PLAY,()=>{P.playing=true;P.at=performance.now();clearTimeout(blockT);setTimeout(()=>$('#srcBox').classList.remove('show'),700);paintPlay()});
+  W.bind(E.PLAY,()=>{P.playing=true;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
+    if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
+    paintPlay()});
   W.bind(E.PAUSE,()=>{P.playing=false;paintPlay()});
   W.bind(E.PLAY_PROGRESS,e=>{P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
   W.bind(E.FINISH,()=>{P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
@@ -474,7 +473,7 @@ function onReady(){
 }
 function playId(id,{from}={}){
   if(!id) return;
-  P.id=String(id); P.pos=0; P.playing=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
+  P.id=String(id); P.pos=0; P.playing=false; P.armed=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
   if(from!==undefined) P.from=from;
   S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
   paintTrack(); paintPlay(); loadLyrics(); renderLists();
@@ -484,13 +483,31 @@ function playId(id,{from}={}){
   clearTimeout(blockT); blockT=setTimeout(()=>{if(!P.playing) iosHint()},4200);
 }
 function iosHint(){
-  openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
-  setTimeout(()=>$('#srcBox').classList.add('show'),350);
-  toast('iPhone не дал включить звук сам. Нажми play в панели SoundCloud снизу один раз, дальше кнопки заработают.',7000);
+  unlocked=false; openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
+  toast('iPhone просит подтвердить звук. Нажми play ещё раз.',5000);
 }
+function checkStarted(ms){ clearTimeout(blockT); blockT=setTimeout(()=>{ if(!P.playing){ unlocked=false; toast(document.querySelector('#player.open')?'iPhone просит подтвердить звук. Нажми play ещё раз.':'Нажми на чёрную кнопку play, iPhone просит, чтобы первое нажатие было по ней.',5000) } },ms) }
 function toggle(){
   if(!P.id){ startWave(); return }
-  if(W) W.toggle();
+  if(!W) return;
+  if(P.armed||!P.playing){ W.play(); checkStarted(2500) } else W.pause();
+}
+function armWave(){
+  if(W||P.id||!hasSC()) return; const id=pickWave(); if(!id) return;
+  P.mode='wave'; P.queue=[id]; P.idx=0; P.id=String(id); P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
+  ensureWidget(turl(P.id),false); paintTrack(); paintPlay(); paintModes();
+}
+function positionHit(){
+  const h=$('#scHit'); if(h.classList.contains('panel')) return;
+  let t=null;
+  if(W&&!unlocked&&!$('#sheet').classList.contains('on')){
+    if($('#player').classList.contains('open')) t=$('#pPlay');
+    else if($('#v-home').classList.contains('on')) t=$('#waveBtn');
+  }
+  const r=t&&t.getBoundingClientRect();
+  if(!r||!r.width||r.top>innerHeight||r.bottom<0){ h.style.left='-9999px'; return }
+  const SZ=56; h.style.left=(r.left+r.width/2-SZ/2)+'px'; h.style.top=(r.top+r.height/2-SZ/2)+'px';
+  const f=h.firstElementChild; f.style.left=(SZ/2-PC.x)+'px'; f.style.top=(SZ/2-PC.y)+'px';
 }
 function playList(ids,start,from){
   ids=ids.filter(Boolean); if(!ids.length) return;
@@ -545,7 +562,7 @@ async function scanSource(src,loud){
   try{
     const list=await scan(src.url);
     const ms=list.map(norm).filter(Boolean).map(m=>merge(m));
-    src.ids=[...new Set(ms.map(m=>m.id))]; src.status='ok';
+    src.ids=[...new Set(ms.map(m=>m.id))]; src.status='ok'; setTimeout(armWave,0);
     if(src.kind==='track'&&ms[0]&&!src.starter){const p=parse(ms[0]); src.title=p.title; src.sub=p.artist}
     src.art=(ms.find(m=>m.art)||{}).art||''; save(); renderLists();
     if(loud) toast(src.ids.length>1?`Добавлено: ${src.ids.length} треков. Они уже в волне.`:'Трек добавлен в источники и в волну.');
@@ -625,7 +642,7 @@ function renderHome(){
     <li>Вставь её во вкладке <b>«Поиск»</b>. Треки попадут в коллекцию и в волну.</li></ol></div>`;
   $('#homeRest').innerHTML=h;
   $('#waveHero').classList.toggle('playing',P.mode==='wave'&&P.playing);
-  $('#waveSub').innerHTML=P.mode==='wave'&&P.id?`сейчас несёт<span class="bars"><i></i><i></i><i></i></span>`:'подстроится под твои лайки и скипы';
+  $('#waveSub').innerHTML=P.mode==='wave'&&P.id&&!P.armed?`сейчас несёт<span class="bars"><i></i><i></i><i></i></span>`:'подстроится под твои лайки и скипы';
   $('#waveBtn').innerHTML=ic(P.mode==='wave'&&P.playing?'pause':'play',true);
 }
 let collSeg='likes';
@@ -673,7 +690,7 @@ function renderLists(){ renderHome(); renderColl(); if($('#v-pl').classList.cont
 let bgFlip=false, lastArt='';
 function paintTrack(){
   const m=S.tracks[P.id]||null, p=parse(m), has=!!m;
-  $('#mini').classList.toggle('hide',!P.id);
+  $('#mini').classList.toggle('hide',!P.id||P.armed);
   $('#miniArt').innerHTML=has?artHTML(m):''; $('#miniT').textContent=has&&m.title?p.title:'Загружаю…'; $('#miniA').textContent=has&&m.title?p.artist:'';
   $('#pTitle').textContent=has&&m.title?p.title:(P.id?'Загружаю…':'Тишина'); $('#pArtist').textContent=has&&m.title?p.artist:(P.id?'':'включи волну или плейлист');
   $('#pFrom').textContent=P.from||'';
@@ -700,6 +717,7 @@ function buildProg(){ const svg=$('#progSvg'); const w=svg.clientWidth||300; if(
   $('#progBase').setAttribute('d',d); $('#progFill').setAttribute('d',d); }
 function curPos(){ return P.playing?Math.min(P.dur||1e9,P.pos+(performance.now()-P.at)):P.pos }
 function tick(){
+  positionHit();
   const pos=curPos(), dur=P.dur||(S.tracks[P.id]||{}).dur||0, r=dur?Math.min(1,pos/dur):0;
   $('#miniBar').style.width=(r*100)+'%';
   if($('#player').classList.contains('open')){
@@ -802,8 +820,8 @@ document.addEventListener('click',e=>{
     case 'prev': prev(); break;
     case 'openPlayer': openPlayer(); break;
     case 'closePlayer': closePlayer(); break;
-    case 'hideSrc': $('#srcBox').classList.remove('show'); break;
-    case 'showSrc': closeSheet(); openPlayer(); $('#srcBox').classList.add('show'); break;
+    case 'hideSrc': $('#scHit').classList.remove('panel'); break;
+    case 'showSrc': closeSheet(); $('#scHit').classList.add('panel'); break;
     case 'like': toggleLike(); break;
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
@@ -978,6 +996,7 @@ paintAcct();
 seedStarter();
 paintTrack(); paintPlay(); renderLists(); requestAnimationFrame(tick);
 setTimeout(scanPending,1200);
+setTimeout(armWave,600);
 // fill in tracks we only know by id, a few at a time, in the background
 setTimeout(async()=>{ const stubs=pool().filter(i=>!(S.tracks[i]&&S.tracks[i].title)).slice(0,6); for(const i of stubs){ try{ const l=await scan('https://api.soundcloud.com/tracks/'+i); l.map(norm).filter(Boolean).forEach(m=>merge(m)); save(); renderLists() }catch(e){} } },6000);
 })();
