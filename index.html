@@ -511,17 +511,17 @@ function ensureWidget(url,auto=true){
   if(W) return false;
   const f=$('#scw'); f.src=embed(url,auto); W=SC.Widget(f); const E=SC.Widget.Events;
   W.bind(E.READY,onReady);
-  W.bind(E.PLAY,()=>{P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
+  W.bind(E.PLAY,()=>{dbg('PLAY');P.playing=true;P.switching=false;errRun=0;P.at=performance.now();clearTimeout(blockT);unlocked=true;$('#scHit').classList.remove('panel');
     if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation()}
     paintPlay()});
-  W.bind(E.PAUSE,()=>{P.playing=false; if(loading) return; P.switching=false;paintPlay()});
+  W.bind(E.PAUSE,()=>{dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
   W.bind(E.PLAY_PROGRESS,e=>{if(loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) W.getDuration(d=>P.dur=d)});
-  W.bind(E.FINISH,()=>{ if(loading) return;P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
-  W.bind(E.ERROR,()=>{ loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
+  W.bind(E.FINISH,()=>{ dbg('FINISH'); if(loading) return;P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
+  W.bind(E.ERROR,()=>{ dbg('ERROR'); loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
   return true;
 }
 function onReady(){
-  if(!W) return; loading=false;
+  if(!W) return; loading=false; dbg('READY');
   W.getCurrentSound(s=>{const m=merge(norm(s));
     if(m&&P.id===m.id&&isJunk(m)&&!P.armed){ dropTrack(m.id); next(true); return }
     if(m&&P.id===m.id){paintTrack(); loadLyrics(); save();}
@@ -537,32 +537,36 @@ function playId(id,{from}={}){
   paintTrack(); paintPlay(); loadLyrics(); renderLists();
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет и открой приложение заново.');return}
   loading=true; clearTimeout(loadT);
+  dbg('load '+P.id);
   const go=()=>{ const url=turl(P.id); if(!ensureWidget(url)) W.load(url,{...OPTS,auto_play:true,callback:onReady}) };
   if(W) loadT=setTimeout(go,120); else go();   // quick double-skips load only the last track
   clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing||!P.id) return; if(!unlocked){ iosHint(); return }
-    P.switching=false; paintPlay(); toast('Трек долго грузится. Нажми play или переключи на следующий.') },9000);
+    dbg('slow load'); P.switching=false; paintPlay() },9000);
 }
 let startT=null;
-function ensureStarted(){ // if the widget did not start the new track by itself, start it
-  clearTimeout(startT);
-  startT=setTimeout(()=>{ if(P.playing||!W) return;
-    W.isPaused(paused=>{ if(!paused){P.playing=true; P.switching=false; paintPlay(); return} W.play();
-      startT=setTimeout(()=>{ if(P.playing) return; W.play();
-        startT=setTimeout(()=>{ if(P.playing) return; P.switching=false; unlocked=false; paintPlay(); clearTimeout(blockT);
-          toast('iPhone просит подтвердить звук. Нажми play один раз.',4500) },2200) },1200) }) },700);
+let userAct=0;
+function ensureStarted(){ // nudge a freshly loaded track once if it did not start by itself
+  clearTimeout(startT); const t0=Date.now();
+  startT=setTimeout(()=>{ if(P.playing||!W||userAct>t0) return; dbg('nudge play'); W.play();
+    startT=setTimeout(()=>{ if(P.playing||userAct>t0) return; dbg('still silent'); P.switching=false; paintPlay() },4500) },1800);
 }
 let loading=false, loadT=null, errRun=0;
+const DBG=[]; const T0=Date.now();
+function dbg(x){ DBG.push(((Date.now()-T0)/1000).toFixed(1)+'s '+x+(P.playing?' [играет]':'')+(P.switching?' [смена]':'')+(unlocked?'':' [не разблок.]')); if(DBG.length>120) DBG.shift() }
 function dropTrack(id){ id=String(id); S.station=S.station.filter(x=>x!==id); S.sources.forEach(x=>{x.ids=x.ids.filter(y=>y!==id)}); save() }
 function iosHint(){
   unlocked=false; openPlayer(); $('#player').classList.remove('lyrics'); $('#bLyr').classList.remove('on');
   toast('iPhone просит подтвердить звук. Нажми play ещё раз.',5000);
 }
-function checkStarted(ms){ clearTimeout(blockT); blockT=setTimeout(()=>{ if(!P.playing){ unlocked=false; toast(document.querySelector('#player.open')?'iPhone просит подтвердить звук. Нажми play ещё раз.':'Нажми на чёрную кнопку play, iPhone просит, чтобы первое нажатие было по ней.',5000) } },ms) }
+function checkStarted(){ clearTimeout(blockT);
+  blockT=setTimeout(()=>{ if(P.playing||!W) return; dbg('retry play'); W.play();
+    blockT=setTimeout(()=>{ if(P.playing) return; dbg('play failed -> overlay'); unlocked=false; P.switching=false; paintPlay();
+      toast(document.querySelector('#player.open')?'iPhone просит подтвердить звук. Нажми play ещё раз.':'Нажми на чёрную кнопку play, iPhone просит, чтобы первое нажатие было по ней.',5000) },2500) },2000) }
 function toggle(){
   if(!P.id){ startWave(); return }
   if(!W) return;
-  if(P.armed){ W.play(); checkStarted(2500); return }
-  W.isPaused(paused=>{ if(paused){ W.play(); checkStarted(2500) } else { W.pause() } });
+  userAct=Date.now(); clearTimeout(startT);
+  if(P.armed||!(P.playing||P.switching)){ dbg('tap play'); W.play(); checkStarted() } else { dbg('tap pause'); P.switching=false; W.pause() }
 }
 function armWave(){
   if(W||P.id||!hasSC()) return; const id=pickWave(); if(!id) return;
@@ -586,6 +590,7 @@ function playList(ids,start,from){
   P.mode='list'; P.queue=ids.slice(); P.idx=Math.max(0,start|0); playId(P.queue[P.idx],{from}); paintModes();
 }
 function next(auto){
+  if(!auto) userAct=Date.now();
   if(P.id&&P.mode==='wave'&&P.skipPenalty&&!auto&&P.pos<30000) bump(P.id,-1.5);
   if(P.mode==='wave'){ const id=pickWave(); if(!id){toast('Волне не из чего выбирать. Добавь плейлист в поиске.');return}
     P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; playId(id); maybeStation(); return }
@@ -594,6 +599,7 @@ function next(auto){
   if(W) W.pause();
 }
 function prev(){
+  userAct=Date.now();
   if(P.pos>4000&&W){W.seekTo(0);return}
   if(P.idx>0){P.idx--; playId(P.queue[P.idx]);}
   else if(W) W.seekTo(0);
@@ -918,6 +924,8 @@ document.addEventListener('click',e=>{
     case 'prev': prev(); break;
     case 'openPlayer': openPlayer(); break;
     case 'closePlayer': closePlayer(); break;
+    case 'copyDbg': { const txt='шум отладка\n'+navigator.userAgent+'\nstandalone='+!!(navigator.standalone||(matchMedia&&matchMedia('(display-mode: standalone)').matches))+'\n'+DBG.join('\n'); closeSheet();
+      (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Отчёт скопирован. Вставь его в чат.')).catch(()=>{ sheet(`<h3>Отчёт</h3><textarea readonly style="width:100%;height:50dvh;background:var(--concrete);color:var(--bone);border:0;border-radius:12px;padding:10px;font-size:11px">${esc(txt)}</textarea>`) }); break }
     case 'hideSrc': $('#scHit').classList.remove('panel'); break;
     case 'showSrc': closeSheet(); $('#scHit').classList.add('panel'); break;
     case 'like': toggleLike(); break;
@@ -957,7 +965,8 @@ function rowMenu(id,ctx){ const m=S.tracks[id]||{id}, p=parse(m), liked=S.likes.
    ${id!==P.id&&P.id?`<button class="opt" data-act="menuNext" data-id="${id}">${ic('next')}Сыграть следующим</button>`:''}
    ${inPl?`<button class="opt danger" data-act="menuRm" data-id="${id}" data-pid="${inPl}">${ic('trash')}Убрать из плейлиста</button>`:''}
    <button class="opt" data-act="menuOpen" data-id="${id}">${ic('link')}Открыть в SoundCloud</button>
-   ${id===P.id?`<button class="opt" data-act="showSrc">${ic('wave')}Показать плеер SoundCloud</button>`:''}`) }
+   ${id===P.id?`<button class="opt" data-act="showSrc">${ic('wave')}Показать плеер SoundCloud</button>`:''}
+   <button class="opt" data-act="copyDbg">${ic('text')}Скопировать отчёт для отладки</button>`) }
 document.addEventListener('submit',e=>{
   const f=e.target; e.preventDefault();
   if(f.id==='findForm'){ const q=$('#findInput').value; if(/soundcloud\.com/.test(q)){addSource(q); $('#findInput').value=''} renderFind(); $('#findInput').blur(); return }
