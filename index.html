@@ -319,7 +319,17 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .view{position:relative}
 .graves{position:absolute;left:-18px;right:-18px;top:-8px;width:calc(100% + 36px);height:150px;color:#24262c;z-index:0;pointer-events:none;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%)}
-.top,.wave,.moods,#homeRest{position:relative;z-index:1}
+.top,.wave,.moods,#homeRest,.kzwave{position:relative;z-index:1}
+.kzwave{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:18px;padding:18px 18px 18px 22px;border-radius:20px;text-align:left;color:var(--bone);
+  background:radial-gradient(100% 90% at 15% 0%,rgba(255,255,255,.10),transparent 55%),linear-gradient(165deg,#191a1e,#0a0a0c);box-shadow:0 14px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
+.kzwave::before{content:"";position:absolute;inset:7px;border:1.5px dashed rgba(235,235,231,.18);border-radius:14px;pointer-events:none}
+.kz-txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kz-t{font-family:var(--title);font-size:22px;line-height:1.05}
+.kz-s{font-family:'Caveat',cursive;font-size:19px;color:var(--fog)}
+.kz-btn{position:relative;flex:0 0 52px;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:var(--chrome);color:var(--ink);box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 8px 20px rgba(0,0,0,.6)}
+.kz-btn svg{width:22px;height:22px}
+.kz-btn::before{content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0 1.4px,rgba(255,255,255,.35) 1.9px,transparent 2.4px) 0 0/6px 6px;
+  -webkit-mask:radial-gradient(circle,transparent 60%,#000 62% 78%,transparent 80%);mask:radial-gradient(circle,transparent 60%,#000 62% 78%,transparent 80%);filter:drop-shadow(0 0 2px rgba(255,255,255,.8))}
 /* logo: chrome blackletter with a glint */
 .logo{font-family:var(--logo);font-size:50px;color:transparent;background:var(--chrome);-webkit-background-clip:text;background-clip:text;transform:none;letter-spacing:0;filter:drop-shadow(0 0 10px rgba(255,255,255,.12));position:relative}
 .logo::after{content:"✦";position:absolute;right:-14px;top:2px;font-size:14px;color:#fff;-webkit-text-fill-color:#fff;filter:drop-shadow(0 0 4px #fff)}
@@ -438,6 +448,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         <button class="mood" data-mood="fresh" role="radio">Незнакомое</button>
         <button class="mood" data-mood="fav" role="radio">Любимое</button>
       </div>
+      <button class="kzwave" id="kzWave" data-act="kzwave">
+        <span class="kz-txt"><span class="kz-t">Волна: Казахстан</span><span class="kz-s" id="kzSub">только казахстанские артисты</span></span>
+        <span class="kz-btn" id="kzBtn"></span>
+      </button>
       <div id="homeRest"></div>
     </section>
 
@@ -648,6 +662,7 @@ function loadInto(k,id,auto,cb){
 }
 let preT=null, nextHitOn=false, nextHitId=null;
 const isWave=()=>P.mode==='wave'||(P.mode==='set'&&!!P.waveSet);
+function setRegion(url){ const s1=S.sources.find(x=>x.url===url); if(s1) return s1.region||null; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.region||null):null }
 function setIds(url){ // full SoundCloud order, previews included, so positions match SoundCloud's
   const s1=S.sources.find(x=>x.url===url&&x.kind!=='track'); if(s1) return s1.all||s1.ids; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.all||s2.ids):[] }
 const setKey=(url,j)=>'set:'+url+'#'+j;
@@ -660,7 +675,7 @@ function loadSetInto(k,url,j,auto,cb){
 function setNext(){ // the track SoundCloud should play after the current one
   const ids=setIds(P.setUrl); let i=ids.indexOf(P.id); if(i<0) i=P.setIdx==null?-1:P.setIdx;
   for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} }
-  return P.waveSet?pickWaveSet():null;
+  return P.waveSet?pickWaveSet(P.waveRegion):null;
 }
 function waitingNextId(){ if(P.mode==='set') return P.setNextKey||null; return P.mode==='wave'?P.nextId:(P.mode==='list'?P.queue[P.idx+1]:null) }
 function adoptNext(k){ // the tap went straight into the waiting SoundCloud player: make it the main one
@@ -696,15 +711,16 @@ let setEndT=null;
 function playSet(url,index,from,wave){
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет.');return}
   userAct=Date.now(); clearTimeout(preT); index=Math.max(0,index|0);
-  P.mode='set'; P.waveSet=!!wave; P.setUrl=url; P.setIdx=index; P.setNextKey=null; P.from=from||''; P.queue=[]; P.idx=-1; P.nextId=null; P.armed=false; P.playing=false; P.switching=true; P.pos=0;
+  P.mode='set'; P.waveSet=!!wave; if(!wave) P.waveRegion=null; P.setUrl=url; P.setIdx=index; P.setNextKey=null; P.from=from||''; P.queue=[]; P.idx=-1; P.nextId=null; P.armed=false; P.playing=false; P.switching=true; P.pos=0;
   const sid=setIds(url)[index]; if(sid){ P.id=sid; P.dur=(S.tracks[sid]||{}).dur||0; paintTrack(); loadLyrics() }
-  loading=true; dbg('load set #'+index); const t0=Date.now();
+  loading=true; dbg('load set #'+index+' '+url.replace('https://soundcloud.com/','')); const t0=Date.now();
   loadSetInto(act,url,index,true,()=>{ loading=false; onReady(); setTimeout(()=>{ if(!P.playing&&userAct<=t0+50) ensureStarted() },300) });
   W=PL[act].W; paintModes(); paintPlay();
   clearTimeout(blockT); blockT=setTimeout(()=>{ if(P.playing) return; dbg('set silent'); P.switching=false; unlocked=false; paintPlay() },7000);
 }
-function pickWaveSet(){
-  const sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title})),...(S.stationSets||[]).filter(x=>x.all)]
+function pickWaveSet(region){
+  const sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region})),...(S.stationSets||[]).filter(x=>x.all)]
+    .filter(x=>!region||x.region===region)
     .map(x=>({...x,ok:x.all.filter(i=>!isJunk(S.tracks[i]))})).filter(x=>x.ok.length>=3);
   if(!sets.length) return null;
   const recent=new Set(S.recent.slice(0,25)); if(P.id) recent.add(P.id);
@@ -802,7 +818,7 @@ function positionHit(){
   let t=null;
   if(W&&!unlocked&&!$('#sheet').classList.contains('on')){
     if($('#player').classList.contains('open')) t=$('#pPlay');
-    else if($('#v-home').classList.contains('on')) t=$('#waveBtn');
+    else if($('#v-home').classList.contains('on')) t=P.waveRegion==='kz'?$('#kzBtn'):$('#waveBtn');
   }
   placeHit(h,t);
 }
@@ -882,7 +898,7 @@ async function scanSource(src,loud){
     const list=await scan(src.url);
     const ms=list.map(norm).filter(Boolean).map(m=>merge(m));
     src.all=[...new Set(ms.map(m=>m.id))]; src.ids=[...new Set(ms.filter(m=>!isJunk(m)).map(m=>m.id))]; src.status='ok'; setTimeout(armWave,0);
-    if(src.kind==='user'){ const c={}; ms.forEach(m=>{if(m.uid)c[m.uid]=(c[m.uid]||0)+1}); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; if(top) setTimeout(()=>artistStation(top),500) }
+    if(src.kind==='user'){ const c={}; ms.forEach(m=>{if(m.uid)c[m.uid]=(c[m.uid]||0)+1}); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; if(top) setTimeout(()=>artistStation(top,src.region),500) }
     if(src.kind==='track'&&ms[0]&&!src.starter){const p=parse(ms[0]); src.title=p.title; src.sub=p.artist}
     src.art=(ms.find(m=>m.art)||{}).art||''; save(); renderLists();
     if(loud) toast(src.ids.length>1?`Добавлено: ${src.ids.length} треков. Они уже в волне.`:'Трек добавлен в источники и в волну.');
@@ -908,29 +924,32 @@ function pickWave(){
   const w=cand.map(i=>{ let x=trackWeight(i); if(akey(i)===lastArtist)x*=.45; return x});
   let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let k=0;k<cand.length;k++){r-=w[k]; if(r<=0) return cand[k]} return cand[cand.length-1];
 }
-function addStation(url){
+function addStation(url,region){
   return scan(url).then(list=>{
     const full=list.map(norm).filter(Boolean); full.forEach(m=>merge(m)); const ms=full.filter(m=>!isJunk(m)); if(!ms.length) return;
     ms.forEach(m=>merge(m,{st:1})); const set=new Set(S.station); ms.forEach(m=>set.add(m.id));
     S.station=[...set].slice(-800);
-    S.stationSets=(S.stationSets||[]).filter(x=>x.url!==url); S.stationSets.push({url,title:'станция',ids:ms.map(m=>m.id),all:full.map(m=>m.id),at:Date.now()}); S.stationSets=S.stationSets.slice(-40); save();
+    S.stationSets=(S.stationSets||[]).filter(x=>x.url!==url); S.stationSets.push({url,title:'станция',ids:ms.map(m=>m.id),all:full.map(m=>m.id),at:Date.now(),region:region||null}); S.stationSets=S.stationSets.slice(-40); save();
   }).catch(()=>{});
 }
 const scannedArtists=new Set();
-function artistStation(uid){ if(!uid||scannedArtists.has(uid)) return; scannedArtists.add(uid); addStation('https://soundcloud.com/discover/sets/artist-stations:'+uid) }
+function artistStation(uid,region){ if(!uid||scannedArtists.has(uid)) return; scannedArtists.add(uid); addStation('https://soundcloud.com/discover/sets/artist-stations:'+uid,region) }
 let lastStation=0, stationFlip=false;
 function maybeStation(seed,force){
   const now=Date.now(); if(!force&&now-lastStation<60000) return; lastStation=now;
   seed=seed||P.id||S.likes[0]; if(!seed) return;
   stationFlip=!stationFlip; const m=S.tracks[seed]||{};
-  if(stationFlip||!m.uid) addStation('https://soundcloud.com/discover/sets/track-stations:'+seed); else artistStation(m.uid);
+  const rg=P.mode==='set'?setRegion(P.setUrl):null;
+  if(stationFlip||!m.uid) addStation('https://soundcloud.com/discover/sets/track-stations:'+seed,rg); else artistStation(m.uid,rg);
 }
-function startWave(quiet){
+function startWave(quiet,region){
+  if(region===undefined) region=P.waveRegion||null;
   const all=pool();
   if(!all.length){ toast('Волне пока не из чего выбирать. Вставь во вкладке «Поиск» ссылку на плейлист SoundCloud.',5200); switchTab('find'); return }
-  const ws=pickWaveSet();
-  if(ws&&ws.j>=0){ maybeStation(P.id||S.likes[0],true); playSet(ws.url,ws.j,'Моя волна',true); return }
-  P.mode='wave'; P.waveSet=false; P.queue=P.id?[P.id]:[]; P.idx=P.queue.length-1; P.from='Моя волна'; P.nextId=null;
+  const ws=pickWaveSet(region);
+  if(ws&&ws.j>=0){ maybeStation(P.id||S.likes[0],true); playSet(ws.url,ws.j,region==='kz'?'Волна: Казахстан':'Моя волна',true); P.waveRegion=region; paintModes(); return }
+  if(region){ toast('Казахстанские треки ещё подгружаются. Попробуй через минуту.',3500); return }
+  P.mode='wave'; P.waveSet=false; P.waveRegion=null; P.queue=P.id?[P.id]:[]; P.idx=P.queue.length-1; P.from='Моя волна'; P.nextId=null;
   maybeStation(P.id||S.likes[0],true);
   if(!quiet&&P.id&&P.playing){paintModes();toast('Дальше играет волна.');return}
   next(true); paintModes();
@@ -982,12 +1001,14 @@ function renderHome(){
   $('#homeRest').innerHTML=h;
   $('#greet').textContent=greetText();
   document.querySelectorAll('.mood').forEach(b=>{const on=b.dataset.mood===(S.mood||'all'); b.classList.toggle('on',on); b.setAttribute('aria-checked',on)});
-  const cm=P.id&&isWave()?S.tracks[P.id]:null, pol=$('#pol');
+  const kz=isWave()&&P.waveRegion==='kz', mainW=isWave()&&!P.waveRegion;
+  $('#kzBtn').innerHTML=ic(kz&&P.playing?'pause':'play',true); $('#kzSub').innerHTML=kz&&P.id&&!P.armed?'сейчас несёт<span class="bars"><i></i><i></i><i></i></span>':'только казахстанские артисты';
+  const cm=P.id&&mainW?S.tracks[P.id]:null, pol=$('#pol');
   pol.classList.toggle('empty',!cm);
   if(cm){ const nh=cm.art?`<img src="${esc(cm.art)}" alt="">`:artHTML(cm); if($('#polIm').dataset.id!==cm.id){$('#polIm').innerHTML=nh; $('#polIm').dataset.id=cm.id} $('#polCap').textContent=cm.title?parse(cm).title:'' }
-  $('#waveHero').classList.toggle('playing',isWave()&&P.playing);
-  $('#waveSub').innerHTML=isWave()&&P.id&&!P.armed?`сейчас несёт<span class="bars"><i></i><i></i><i></i></span>`:'подстроится под твои лайки и скипы';
-  $('#waveBtn').innerHTML=ic(isWave()&&P.playing?'pause':'play',true);
+  $('#waveHero').classList.toggle('playing',mainW&&P.playing);
+  $('#waveSub').innerHTML=mainW&&P.id&&!P.armed?`сейчас несёт<span class="bars"><i></i><i></i><i></i></span>`:'подстроится под твои лайки и скипы';
+  $('#waveBtn').innerHTML=ic(mainW&&P.playing?'pause':'play',true);
 }
 let collSeg='likes';
 function renderColl(){
@@ -1165,7 +1186,8 @@ document.addEventListener('click',e=>{
     case 'authMode': authSheet(b.dataset.mode); break;
     case 'logout': sb&&sb.auth.signOut(); closeSheet(); toast('Ты вышел. Коллекция осталась на этом устройстве.'); break;
     case 'syncNow': closeSheet(); pull(true); break;
-    case 'wave': if(isWave()&&P.id){toggle()} else startWave(); break;
+    case 'wave': if(isWave()&&!P.waveRegion&&P.id){toggle()} else startWave(false,null); break;
+    case 'kzwave': if(isWave()&&P.waveRegion==='kz'&&P.id){toggle()} else { startWave(false,'kz'); } break;
     case 'toggle': toggle(); break;
     case 'next': next(false); break;
     case 'prev': prev(); break;
@@ -1264,14 +1286,25 @@ const STARTER=[
   {v:5,title:'3g0th2002',url:'https://soundcloud.com/3goth2002'},
   {v:6,title:'DK',url:'https://soundcloud.com/dkofficialok'},
   {v:6,title:'Нкей',url:'https://soundcloud.com/nkiei'},
-  {v:6,title:'Нкей: плейлист',url:'https://soundcloud.com/viola-ebel/sets/nkej'}
+  {v:6,title:'Нкей: плейлист',url:'https://soundcloud.com/viola-ebel/sets/nkej'},
+  {v:7,r:'kz',title:'Jah Khalib',url:'https://soundcloud.com/jahkhalib'},
+  {v:7,r:'kz',title:'Jah Khalib: новое',url:'https://soundcloud.com/jkhalib'},
+  {v:7,r:'kz',title:'Mr Lambo',url:'https://soundcloud.com/mrlambo-sc'},
+  {v:7,r:'kz',title:'Rakhim',url:'https://soundcloud.com/rakhimabramov'},
+  {v:7,r:'kz',title:'Ирина Кайратовна',url:'https://soundcloud.com/irinakairatovna-music'},
+  {v:7,r:'kz',title:'BAKR',url:'https://soundcloud.com/officialbakr'},
+  {v:7,r:'intl',title:'$UICIDEBOY$',url:'https://soundcloud.com/g59'},
+  {v:7,r:'intl',title:'Lil Peep',url:'https://soundcloud.com/user-371417929'},
+  {v:7,r:'intl',title:'Travis Scott',url:'https://soundcloud.com/travis-scott-19974286'},
+  {v:7,r:'intl',title:'Playboi Carti',url:'https://soundcloud.com/playboi-carti-292964153'}
 ];
-function seedStarter(){
-  const have=S.seeded||0, V=6; if(have>=V) return; S.seeded=V;
-  STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1}) });
+function applyRegions(){ STARTER.forEach(x=>{ const s=S.sources.find(y=>y.url===x.url); if(s&&!s.region) s.region=x.r||'ru' }) }
+function seedStarter(){ applyRegions();
+  const have=S.seeded||0, V=7; if(have>=V) return; S.seeded=V;
+  STARTER.filter(x=>(x.v||1)>have).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1,region:x.r||'ru'}) }); applyRegions();
   save(); renderLists();
 }
-function scanPending(){ S.sources.filter(s=>s.status==='scan'||(s.status==='ok'&&s.kind!=='track'&&!s.all)).forEach(s=>scanSource(s,false)) }
+function scanPending(){ S.sources.filter(s=>s.status==='scan'||(s.status==='ok'&&s.kind!=='track'&&!s.all)).sort((a,b)=>(b.region==='kz')-(a.region==='kz')).forEach(s=>scanSource(s,false)) }
 
 /* ---------- account & sync (Supabase) ---------- */
 const SB_URL='https://qyaqpqenuwvmwyutyjcm.supabase.co', SB_KEY='sb_publishable_uf9FyE0D9KiLw7UVwLB9gg_thjTQ9Xx';
