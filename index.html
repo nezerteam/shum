@@ -518,12 +518,12 @@ function bindPlayer(k){
     paintPlay(); clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
   w.bind(E.PAUSE,()=>{ if(!mine()) return; dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
   w.bind(E.PLAY_PROGRESS,e=>{ if(!mine()||loading) return; P.pos=e.currentPosition;P.at=performance.now(); if(e.relativePosition>0&&!P.dur) w.getDuration(d=>P.dur=d)});
-  w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return; P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); next(true)});
+  w.bind(E.FINISH,()=>{ if(!mine()) return; dbg('FINISH'); if(loading) return; P.skipPenalty=false; if(P.mode==='wave'&&P.id) bump(P.id,.6); autoAdv=true; next(true); setTimeout(()=>{autoAdv=false},4000)});
   w.bind(E.ERROR,()=>{ if(!mine()){ p.id=null; p.ready=false; return } dbg('ERROR'); loading=false; if(P.id) dropTrack(P.id); errRun++; if(errRun>=3){errRun=0; toast('Несколько треков подряд не играют. Проверь интернет.'); return} setTimeout(()=>next(true),250)});
 }
 function loadInto(k,id,auto,cb){
-  const p=PL[k], url=turl(id); p.id=String(id); p.ready=false; p.blessed=false;
-  const done=()=>{ p.ready=true; dbg('ready '+(k===act?'main':'next')+' '+id); cb&&cb() };
+  const p=PL[k], url=turl(id); p.id=String(id); p.ready=false; p.pending=true;
+  const done=()=>{ if(p.id!==String(id)) return; p.ready=true; p.pending=false; dbg('ready '+(k===act?'main':'next')+' '+id); cb&&cb() };
   if(!p.W){ const f=$(p.f); f.src=embed(url,auto); p.W=SC.Widget(f); p.cb=done; bindPlayer(k) }
   else p.W.load(url,{...OPTS,auto_play:auto,callback:done});
 }
@@ -534,7 +534,7 @@ function nextCandidate(){
 }
 function preloadNext(){
   const id=nextCandidate(), k=1-act; if(!id||!hasSC()) return;
-  if(PL[k].id===String(id)&&(PL[k].ready||PL[k].cb)) return;
+  if(PL[k].id===String(id)&&(PL[k].ready||PL[k].pending)) return;
   dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300) } }) });
 }
 // (no pre-starting of the waiting widget: on iPhone it is audible and SoundCloud pauses the other player)
@@ -559,8 +559,9 @@ function playId(id,{from}={}){
   const k=1-act, q=PL[k];
   if(q.W&&q.ready&&q.id===P.id){            // next track is already waiting: start it right inside the tap
     const old=PL[act].W; act=k; W=q.W; loading=false; dbg('swap -> '+P.id);
-    try{ old&&old.pause() }catch(e){}
-    W.seekTo(0); W.play(); onReady();
+    W.play();                                   // must be the first message after the tap
+    setTimeout(()=>{ try{ old&&old.pause() }catch(e){} },60);
+    onReady();
   } else {
     loading=true; dbg('load '+P.id);
     loadInto(act,P.id,true,onReady); W=PL[act].W;
@@ -570,10 +571,11 @@ function playId(id,{from}={}){
 }
 let startT=null;
 let userAct=0;
-function ensureStarted(){ // nudge a freshly started track once if it did not start by itself
+let lastAutoHint=0, autoAdv=false;
+function ensureStarted(){ // if the new track did not start (iPhone blocked it), show a play button instead of a fake pause
   clearTimeout(startT); const t0=Date.now();
-  startT=setTimeout(()=>{ if(P.playing||!W||userAct>t0) return; dbg('nudge play'); W.play();
-    startT=setTimeout(()=>{ if(P.playing||userAct>t0) return; dbg('still silent'); P.switching=false; paintPlay() },4500) },1800);
+  startT=setTimeout(()=>{ if(P.playing||userAct>t0) return; dbg('silent -> show play'); P.switching=false; paintPlay();
+    if(autoAdv&&Date.now()-lastAutoHint>120000){ lastAutoHint=Date.now(); toast('iPhone не включает следующий трек сам. Нажми play.',4000) } },2600);
 }
 let loading=false, errRun=0;
 const DBG=[]; const T0=Date.now();
