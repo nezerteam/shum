@@ -400,8 +400,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .wave-tx{position:relative;display:block;width:100%}
 .wave-title{display:block;font-family:var(--title);font-size:clamp(42px,13.4vw,54px);line-height:1;color:#fff;white-space:nowrap}
 .wave-sub{display:block;margin:12px auto 0;max-width:30ch;font-family:var(--ui);font-size:15px;font-weight:600;line-height:1.35;color:rgba(235,235,231,.72);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.moods{gap:6px;margin-top:22px}
-.mood{padding:11px clamp(8px,2.7vw,13px);font-size:clamp(11px,3.05vw,12.5px);white-space:nowrap;color:rgba(235,235,231,.75)}
+.moods{gap:5px;margin-top:22px}
+.mood{padding:11px clamp(6px,2.05vw,13px);font-size:clamp(10.5px,3vw,12.5px);white-space:nowrap;color:rgba(235,235,231,.75)}
 /* cover strips: cut photos of who is inside */
 .strips{position:absolute;inset:0 -12px;display:flex;overflow:hidden;border-radius:inherit;pointer-events:none}
 .strips:empty{display:none}
@@ -444,6 +444,14 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .lyr-fix button{padding:9px 13px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--bone);font-size:12px;font-weight:700}
 .lyr-fix button:active{background:rgba(255,255,255,.22)}
 .lyr-fix b{min-width:44px;text-align:center;font-size:12px;color:var(--bone);font-variant-numeric:tabular-nums}
+/* wave settings */
+.tune{display:flex;align-items:center;gap:8px;margin:12px auto 0;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;color:rgba(235,235,231,.72)}
+.tune.on{color:#fff}
+.tune:active{background:rgba(255,255,255,.08)}
+.tg{margin:0 0 20px}.tg h4{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--bone-dim)}
+.tc2{display:flex;flex-wrap:wrap;gap:8px}.tc2 .mood{font-size:13.5px;padding:12px 15px}
+#sheet h3{font-family:var(--title);font-size:26px;font-weight:400;margin:4px 0 20px}
+.btn.wide{width:100%;justify-content:center;margin-top:4px}
 /* catalogue grids */
 .mixes,.agrid,.mgrid,.artists,.recent{align-items:start}
 .plhead+.btnrow{flex-wrap:nowrap;gap:7px}.plhead+.btnrow .btn{padding:12px clamp(10px,3.1vw,18px);font-size:clamp(11.5px,3.2vw,13px);gap:6px;white-space:nowrap}
@@ -566,6 +574,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   .btn.all{margin-left:0}
   .plhead .ph{width:196px;height:196px;flex-basis:196px}.plhead .page-title{font-size:54px}
   .mini-open{padding-right:52px;min-width:0;width:100%;overflow:hidden}
+  .tune{margin:14px 0 0;padding-left:0}
 }
 </style>
 </head>
@@ -584,11 +593,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         <span class="wave-tx"><span class="wave-title">Моя <span>волна</span></span><span class="wave-sub" id="waveSub">подстроится под твои лайки и скипы</span></span>
       </button>
       <div class="moods" id="moods" role="radiogroup" aria-label="Настроение волны">
-        <button class="mood" data-mood="all" role="radio">Всё подряд</button>
-        <button class="mood" data-mood="hits" role="radio">Хиты</button>
-        <button class="mood" data-mood="fresh" role="radio">Незнакомое</button>
-        <button class="mood" data-mood="fav" role="radio">Любимое</button>
+        <button class="mood" data-vibe="any" role="radio">Любое</button>
+        <button class="mood" data-vibe="sad" role="radio">Грустно</button>
+        <button class="mood" data-vibe="calm" role="radio">Спокойно</button>
+        <button class="mood" data-vibe="bounce" role="radio">Качает</button>
+        <button class="mood" data-vibe="hard" role="radio">Жёстко</button>
       </div>
+      <button class="tune" data-act="tune"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg><span id="tuneTx">Настроить волну</span></button>
       <button class="kzwave" id="kzWave" data-act="kzwave">
         <span class="strips" id="kzStrips" aria-hidden="true"></span>
         <span class="kz-txt"><span class="kz-t">Казахстан</span><span class="kz-s" id="kzSub">только казахстанские артисты</span></span>
@@ -755,7 +766,7 @@ let applyingRemote=false;
 function saveLC(){const k=Object.keys(LC); if(k.length>80) k.slice(0,k.length-80).forEach(x=>delete LC[x]); try{localStorage.setItem(LKEY,JSON.stringify(LC))}catch(e){}}
 
 /* ---------- built-in catalogue: one ready file, so all the music is there at once ---------- */
-const CATV='3'; let catReady=false; const CAT=new Map();   // list url -> {all, ids, art}
+const CATV='4'; let catReady=false; const CAT=new Map();   // list url -> {all, ids, art}
 async function loadCatalog(){
   const url='catalog.json?v='+CATV; let j=null;
   try{ const c=await caches.open('nefshum-cat'); let r=await c.match(url);
@@ -766,8 +777,8 @@ async function loadCatalog(){
 }
 function readCatalog(j){
   const ids=j.t.map(r=>{ const id=String(r[0]), had=S.tracks[id];
-    const m=r.length<2?{id,dur:1000}:{id,title:r[1],user:j.u[r[2]],art:r[3]?'https://i1.sndcdn.com/'+r[3].replace('~','-t500x500.jpg'):'',url:'https://soundcloud.com/'+r[4],dur:r[5]*1000,plays:r[6]};
-    S.tracks[id]=had&&had.title?Object.assign(m,had):m; return id });
+    const m=r.length<2?{id,dur:1000}:{id,title:r[1],user:j.u[r[2]],art:r[3]?'https://i1.sndcdn.com/'+r[3].replace('~','-t500x500.jpg'):'',url:'https://soundcloud.com/'+r[4],dur:r[5]*1000,plays:r[6],k:r[7]||0};
+    S.tracks[id]=had&&had.title?Object.assign({},m,had,{k:m.k}):m; return id });
   j.s.forEach(([u,ix,extra])=>{ const url='https://soundcloud.com/'+u, all=ix.map(i=>ids[i]), ok=all.filter(i=>!isJunk(S.tracks[i]));
     if(extra) extra.forEach(i=>ok.push(ids[i]));   // the artist's songs that other people uploaded
     if(srcKind(url)==='user') ok.sort((a,b)=>(S.tracks[b].plays||0)-(S.tracks[a].plays||0));   // an artist's page starts with the hits
@@ -797,7 +808,7 @@ function artHTML(m,n){ if(m&&m.art) return `<img src="${esc(n?small(m.art,n):m.a
   return `<div class="noart" style="background:${h}">${esc(ch)}</div>`}
 const turl=id=>{const m=S.tracks[id]; return (m&&m.url)||('https://api.soundcloud.com/tracks/'+id)};
 const fmt=ms=>{ms=Math.max(0,ms|0); const s=Math.floor(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const AK=new Map(); const akey=id=>{ let k=AK.get(id); if(k!==undefined) return k; const m=S.tracks[id]; if(!m||!m.title) return 'id'+id; k=(parse(m).artist||('id'+id)).toLowerCase(); AK.set(id,k); return k };
+const HOMO={a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у'}, AK=new Map(); const akey=id=>{ let k=AK.get(id); if(k!==undefined) return k; const m=S.tracks[id]; if(!m||!m.title) return 'id'+id; k=(parse(m).artist||('id'+id)).toLowerCase(); if(/[а-я]/.test(k)) k=k.replace(/[aceopxy]/g,c=>HOMO[c]); AK.set(id,k); return k };   // "Cкриптoнит" typed with Latin letters is the same artist
 
 /* ---------- iOS home-screen: stretch to the real bottom edge ---------- */
 function fitScreen(){
@@ -828,13 +839,14 @@ function bindPlayer(k){
   const p=PL[k], E=SC.Widget.Events, w=p.W, mine=()=>k===act;
   w.bind(E.READY,()=>{ if(S.vol!=null&&S.vol<100){ try{w.setVolume(S.vol)}catch(e){} } const c=p.cb; p.cb=null; c&&c() });
   w.bind(E.PLAY,()=>{ if(mine()) reanchor(); if(!mine()){ if(nextHitOn&&p.ready&&p.id===nextHitId){ adoptNext(k) } else { dbg('stray PLAY on waiting player'); try{w.pause()}catch(e){} return } } dbg('PLAY'); P.playing=true;P.switching=false;errRun=0;P.at=performance.now();P.hold=true;clearTimeout(blockT);unlocked=true;$(p.hit).classList.remove('panel');
-    if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); renderLists(); maybeStation(); loadLyrics()}
+    if(P.armed){P.armed=false; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,120); save(); paintTrack(); renderLists(); maybeStation(); loadLyrics()}
     paintPlay();
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
         const picked=P.userPicked; P.userPicked=false;
         const ours=P.randJump===m.id; P.randJump=null;
         const byItself=!picked&&!ours&&m.id!==P.id&&P.id;
+        if(byItself&&P.waveSet&&tuned(P.waveRegion)&&!document.hidden&&!ids.some(i=>i!==m.id&&!isJunk(S.tracks[i])&&fits(i,P.waveRegion)&&!S.recent.includes(i))){ const q=PL[1-act]; if(q.ready&&q.id===P.setNextKey){ dbg('mood changed: other list'); adoptNext(1-act); W.play(); ensureStarted(); return } }
         if(byItself&&shuffleOn()&&ids.length>3&&autoSkipRun<3){
           const j=randomSetIndex(ids,ix);
           if(j>=0&&ids[j]!==m.id){ autoSkipRun++; P.randJump=ids[j]; dbg('set: random jump #'+ix+' -> #'+j); ourSeek=Date.now(); w.skip(j);
@@ -842,7 +854,7 @@ function bindPlayer(k){
         const repeat=P.waveSet&&!picked&&m.title&&recentArtists(3,m.id===S.recent[0]).has(akey(m.id));
         if((isJunk(m)||repeat)&&m.dur&&ids.length&&ix<ids.length-1&&autoSkipRun<7){ autoSkipRun++; dbg('set: skip '+(repeat?'repeated artist':'junk')+' by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
         else autoSkipRun=0;
-        if(m.id!==P.id){ reanchor(); P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
+        if(m.id!==P.id){ reanchor(); P.id=m.id; P.pos=0; P.dur=m.dur||0; S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,120); save(); paintTrack(); loadLyrics(); renderLists(); dbg('set: now '+m.id+' #'+ix) }
         loadLyrics(); clearTimeout(preT); preT=setTimeout(preloadNext,1500); if(P.waveSet) maybeStation() }); return }
     clearTimeout(preT); preT=setTimeout(preloadNext,1500) });
   w.bind(E.PAUSE,()=>{ if(!mine()) return; reanchor(); dbg('PAUSE'+(loading?' (load)':'')); P.playing=false; if(loading) return; P.switching=false;paintPlay()});
@@ -864,10 +876,21 @@ function recentArtists(n,skipFirst){ const out=new Set(); for(const id of S.rece
 let autoSkipRun=0;
 const shuffleOn=()=>(P.mode==='set'&&P.waveSet)||P.mode==='wave'||!!S.shuffle;
 // a random good position in a list: no previews, nothing played lately, no artist from the last songs
+/* ---- wave settings: mood, language, character ---- */
+const VIBES={any:'Любое',sad:'Грустно',calm:'Спокойно',bounce:'Качает',hard:'Жёстко'}, LANGS={any:'Любой',ru:'Русский',kz:'Казахстан',intl:'Иностранный'}, CHARS={all:'Всё подряд',hits:'Хиты',fresh:'Незнакомое',fav:'Любимое'};
+const VBIT={sad:1,calm:2,bounce:4,hard:8}, LBIT={ru:16,kz:32,intl:64};
+const tuned=region=>!!(VBIT[S.vibe]||(!region&&LBIT[S.lang]));
+function kindOf(i){ const m=S.tracks[i]; if(!m) return 0; if(m.k) return m.k; const t=(m.title||'')+' '+(m.user||''); return /[әғқңөұүһі]/i.test(t)&&!/[їє]/i.test(t)?32:/[а-яё]/i.test(t)?16:64 }   // own links: only the language is known
+function fits(i,region){ const k=kindOf(i), v=VBIT[S.vibe], l=region?0:LBIT[S.lang]; return (!v||!!(k&v))&&(!l||!!(k&l)) }
+const SI=new WeakMap();   // what a list is made of: counted once
+function listInfo(all){ let r=SI.get(all); if(r) return r; const ok=all.filter(i=>!isJunk(S.tracks[i])), c={}; let named=0; ok.forEach(i=>{ const m=S.tracks[i]; if(m&&m.title){ named++; const k=akey(i); c[k]=(c[k]||0)+1 } });
+  r={ok,solo:(named?Math.max(...Object.values(c))/named:1)>.5||Object.keys(c).length<4}; if(named) SI.set(all,r); return r }
+let lastSets=[], tuneShort=false;
 function randomSetIndex(ids,curIx){
-  const ra=recentArtists(4), rec=new Set(S.recent.slice(0,30));
+  const ra=recentArtists(8), rec=new Set(S.recent.slice(0,100));
   const ok=j=>j!==curIx&&!isJunk(S.tracks[ids[j]]);
-  const good=ids.map((t,j)=>j).filter(ok), last=ids.length-3;
+  let good=ids.map((t,j)=>j).filter(ok); const last=ids.length-3;
+  if(isWave()&&tuned(P.waveRegion)){ const fit=good.filter(j=>fits(ids[j],P.waveRegion)); if(fit.length) good=fit }
   const tiers=[good.filter(j=>!rec.has(ids[j])&&!ra.has(akey(ids[j]))),good.filter(j=>!ra.has(akey(ids[j]))),good.filter(j=>!rec.has(ids[j])),good];
   let cand=tiers.map(t=>t.filter(j=>j<last)).find(t=>t.length)||tiers.find(t=>t.length)||[];   // never land on the last songs: the list would end and playback stop
   if(!cand.length) return -1;
@@ -888,9 +911,9 @@ function setNext(){ // the track to play after the current one
   const ids=setIds(P.setUrl); let i=ids.indexOf(P.id); if(i<0) i=P.setIdx==null?-1:P.setIdx;
   if(!P.waveSet){ if(S.shuffle){ const j=randomSetIndex(ids,i); return j>=0?{url:P.setUrl,j}:null }
     for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null }
-  const ra=recentArtists(4), rec=new Set(S.recent.slice(0,30));
-  if(Math.random()<.45){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0) return o }   // often jump to another list
-  let cand=[]; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))&&!rec.has(t)) cand.push(j) });
+  const ra=recentArtists(8), rec=new Set(S.recent.slice(0,100)), rg=P.waveRegion, fitOnly=tuned(rg);
+  if(Math.random()<.7){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0) return o }   // often jump to another list
+  let cand=[]; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))&&!rec.has(t)&&(!fitOnly||fits(t,rg))) cand.push(j) });
   const roomy=cand.filter(j=>j<ids.length-4); if(roomy.length) cand=roomy;
   if(!cand.length){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0&&!ra.has(akey(setIds(o.url)[o.j]))) return o; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))) cand.push(j) }) }
   if(cand.length){ const w=cand.map(j=>Math.sqrt(trackWeight(ids[j]))); let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let k=0;k<cand.length;k++){ r-=w[k]; if(r<=0) return {url:P.setUrl,j:cand[k]} } return {url:P.setUrl,j:cand[cand.length-1]} }
@@ -903,14 +926,14 @@ function adoptNext(k){ // the tap went straight into the waiting SoundCloud play
     if(P.id&&isWave()&&P.skipPenalty&&P.pos<30000) bump(P.id,-1.5);
     const old=PL[act].W; act=k; W=PL[k].W; loading=false; P.mode='set'; P.setUrl=url; P.setIdx=j; P.setNextKey=null; P.userPicked=true;
     const nid=setIds(url)[j]; if(nid) P.id=nid; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true; P.switching=false; P.armed=false;
-    S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
+    S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,120); save();
     setTimeout(()=>{ try{ old&&old.pause() }catch(e){} },60);
     paintTrack(); loadLyrics(); renderLists(); paintModes(); return }
   if(P.id&&P.mode==='wave'&&P.skipPenalty&&P.pos<30000) bump(P.id,-1.5);
   if(P.mode==='wave'){ P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; P.nextId=null; maybeStation() } else P.idx++;
   const old=PL[act].W; act=k; W=PL[k].W; loading=false;
   P.id=id; P.pos=0; P.dur=(S.tracks[id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true; P.switching=false; P.armed=false;
-  S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
+  S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,120); save();
   setTimeout(()=>{ try{ old&&old.pause() }catch(e){} },60);
   paintTrack(); loadLyrics(); renderLists(); onReady();
 }
@@ -946,18 +969,18 @@ function checkPlace(url,index,sid){ const w=PL[act].W; if(!sid||!w) return; w.ge
 function pickWaveSet(region){
   let sets=[...S.sources.filter(x=>x.kind!=='track'&&x.status==='ok'&&x.all).map(x=>({url:x.url,all:x.all,title:x.title,region:x.region,solo:x.kind==='user'})),...(S.stationSets||[]).filter(x=>x.all)]
     .filter(x=>!region||x.region===region)
-    .map(x=>({...x,ok:x.all.filter(i=>!isJunk(S.tracks[i]))})).filter(x=>x.ok.length>=3)
-    .map(x=>{ const c={}; let named=0; x.ok.forEach(i=>{ const m=S.tracks[i]; if(m&&m.title){ named++; const k=akey(i); c[k]=(c[k]||0)+1 } });
-      const top=named?Math.max(...Object.values(c))/named:1, kinds=Object.keys(c).length; return {...x,solo:x.solo||top>.5||kinds<4} });
+    .map(x=>{ const f=listInfo(x.all); return {...x,ok:f.ok,solo:x.solo||f.solo} }).filter(x=>x.ok.length>=3);
+  if(tuned(region)){ const cut=(n,t)=>sets.map(x=>({...x,ok:x.ok.filter(t)})).filter(x=>x.ok.length>=n), all=i=>fits(i,region), l=LBIT[S.lang], lang=i=>!l||!!(kindOf(i)&l);
+    tuneShort=false; [()=>cut(4,all),()=>cut(1,all),()=>cut(1,lang)].some((c,n)=>{ const r=c(); if(new Set(r.flatMap(x=>x.ok)).size<30) return false; sets=r; tuneShort=n===2&&!!VBIT[S.vibe]; return true }) }   // too few songs for this mood: keep at least the language
   if(!sets.length) return null;
   if(P.seed){ const has=x=>x.ok.some(i=>akey(i).includes(P.seed)); if(!sets.some(x=>!x.solo&&has(x))){ const own=sets.filter(has); if(own.length) sets=own } }   // nobody mixes this artist: play their own page
   if(sets.some(x=>!x.solo)){ const mixedOnly=sets.filter(x=>!x.solo); sets.length=0; sets.push(...mixedOnly) }
   const near=P.seed?new Map(sets.map(x=>[x.url,x.ok.filter(i=>akey(i).includes(P.seed)).length])):null;
   if(near&&sets.some(x=>near.get(x.url))) sets=sets.filter(x=>near.get(x.url));   // lists where people put this artist
-  const recent=new Set(S.recent.slice(0,25)); if(P.id) recent.add(P.id);
-  const ra=recentArtists(4), mixed=sets.some(x=>!x.solo);
+  const recent=new Set(S.recent.slice(0,100)); if(P.id) recent.add(P.id);
+  const ra=recentArtists(8), mixed=sets.some(x=>!x.solo);
   if(!mixed) dbg('wave: only one-artist lists available');
-  const sw=sets.map(x=>{ const ws=x.ok.map(trackWeight).sort((a,b)=>b-a).slice(0,6); let v=ws.reduce((a,b)=>a+b,0)/ws.length; if(x.url===P.setUrl) v*=.3;
+  const sw=sets.map(x=>{ const ws=x.ok.map(trackWeight).sort((a,b)=>b-a).slice(0,6); let v=ws.reduce((a,b)=>a+b,0)/ws.length; if(x.url===P.setUrl) v*=.2; else if(lastSets.includes(x.url)) v*=.3;
     if(x.solo&&mixed) v*=.25;                                   // one-artist profiles rarely in the wave
     const fresh=x.ok.filter(i=>!ra.has(akey(i))).length/x.ok.length; v*=.15+fresh; if(near) v*=1+near.get(x.url)*near.get(x.url)/x.ok.length*20; return Math.sqrt(v)*Math.min(2.4,.4+Math.sqrt(x.ok.length/80)) });
   let r=Math.random()*sw.reduce((a,b)=>a+b,0), set=sets[sets.length-1]; for(let k=0;k<sets.length;k++){ r-=sw[k]; if(r<=0){ set=sets[k]; break } }
@@ -965,6 +988,7 @@ function pickWaveSet(region){
   const early=set.ok.filter(i=>set.all.indexOf(i)<Math.max(3,set.all.length*.6));
   let cand=early.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)&&!ra.has(akey(i))); if(!cand.length) cand=set.ok.filter(i=>!ra.has(akey(i))&&i!==P.id); if(!cand.length) cand=set.ok.filter(i=>!recent.has(i)); const pool2=cand.length?cand:set.ok, tw=pool2.map(trackWeight);
   const tw2=tw.map(Math.sqrt); let r2=Math.random()*tw2.reduce((a,b)=>a+b,0), pick=pool2[0]; for(let k=0;k<pool2.length;k++){ r2-=tw2[k]; if(r2<=0){ pick=pool2[k]; break } }
+  lastSets=[set.url,...lastSets.filter(u=>u!==set.url)].slice(0,6);
   return {url:set.url,j:set.all.indexOf(pick),title:set.title};
 }
 function onReady(){
@@ -982,7 +1006,7 @@ function playId(id,{from}={}){
   P.id=String(id); P.pos=0; P.playing=false; P.switching=was&&unlocked; P.armed=false; P.dur=(S.tracks[P.id]||{}).dur||0; P.at=performance.now(); P.skipPenalty=true;
   if(P.nextId===P.id) P.nextId=null;
   if(from!==undefined) P.from=from;
-  S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,40); save();
+  S.recent=[P.id,...S.recent.filter(x=>x!==P.id)].slice(0,120); save();
   paintTrack(); paintPlay(); loadLyrics(); renderLists();
   if(!hasSC()){toast('Плеер SoundCloud не загрузился. Проверь интернет и открой приложение заново.');return}
   clearTimeout(preT);
@@ -1027,10 +1051,10 @@ function toggle(){
 }
 function isSoloList(url){ const ids=setIds(url).filter(i=>{const m=S.tracks[i]; return m&&m.title&&!isJunk(m)}); if(ids.length<3) return true;
   const c={}; ids.forEach(i=>{const k=akey(i); c[k]=(c[k]||0)+1}); return Math.max(...Object.values(c))/ids.length>.5||Object.keys(c).length<4 }
-function armWave(){
+function armWave(force){
   if(!hasSC()||!catReady) return;
   const rearm=P.armed&&!P.playing&&P.mode==='set'&&P.waveSet&&!P.waveRegion&&isSoloList(P.setUrl);   // armed with a one-artist list: swap for a mixed one
-  if(!rearm&&(W||P.id)) return;
+  if(!force&&!rearm&&(W||P.id)) return;
   const ws=pickWaveSet(); if(rearm&&(!ws||isSoloList(ws.url))) return;
   if(rearm) dbg('re-arm wave with a mixed list');
   if(ws&&ws.j>=0){ const ids=setIds(ws.url); P.mode='set'; P.waveSet=true; P.setUrl=ws.url; P.setIdx=ws.j; P.setNextKey=null; P.id=ids[ws.j]; P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
@@ -1282,7 +1306,7 @@ function renderHome(){
     <li>Вставь её во вкладке <b>«Поиск»</b>. Треки попадут в коллекцию и в волну.</li></ol></div>`;
   if(h!==homeHTML){ const hr=$('#homeRest'), pos={}; ['.recent','.mixes','.artists'].forEach(q=>{ const e=hr.querySelector(q); if(e) pos[q]=e.scrollLeft }); hr.innerHTML=homeHTML=h; Object.keys(pos).forEach(q=>{ const e=hr.querySelector(q); if(e) e.scrollLeft=pos[q] }) }
   $('#greet').textContent=greetText();
-  document.querySelectorAll('.mood').forEach(b=>{const on=b.dataset.mood===(S.mood||'all'); b.classList.toggle('on',on); b.setAttribute('aria-checked',on)});
+  paintTune();
   const kz=isWave()&&P.waveRegion==='kz', mainW=isWave()&&!P.waveRegion;
   $('#kzBtn').innerHTML=ic(kz&&P.playing?'pause':'play',true); $('#kzSub').innerHTML=kz&&P.id&&!P.armed?'сейчас несёт<span class="bars"><i></i><i></i><i></i></span>':'только казахстанские артисты';
   const cm=P.id&&mainW&&!P.armed?S.tracks[P.id]:null, near=S.tracks[P.id]||S.tracks[rec[0]], glow=near&&near.art||'';
@@ -1545,13 +1569,22 @@ function switchTab(t){
   if(t==='coll'){openPid=null;openSrcK=null;renderColl()} if(t==='pl') renderPl(); if(t==='home') renderHome(); if(t==='find') renderFind();
 }
 
+/* ---------- wave settings ---------- */
+function setTune(d){ const was=[S.vibe,S.lang,S.mood].join(); if(d.vibe) S.vibe=d.vibe; if(d.lang) S.lang=d.lang; if(d.mood) S.mood=d.mood;
+  if(was===[S.vibe,S.lang,S.mood].join()) return; save(); paintTune();
+  if(!P.playing&&!P.switching&&P.armed){ P.id=null; P.armed=false; PL[1-act].id=null; P.setNextKey=null; armWave(true); if(tuneShort) toast(shortText(),3600); return }   // nothing plays yet: start right with the new mood
+  if(isWave()){ P.nextId=null; P.setNextKey=null; PL[1-act].id=null; clearTimeout(preT); preT=setTimeout(preloadNext,250); pickWaveSet(P.waveRegion); toast(tuneShort?shortText():'Со следующего трека: '+tuneText().toLowerCase()+'.',tuneShort?3600:2400) } }
+const shortText=()=>`Под «${VIBES[S.vibe]}» с выбором «${LANGS[S.lang]}» песен пока мало. Играю «${LANGS[S.lang]}» без настроения.`;
+function tuneText(){ const a=[]; if(VBIT[S.vibe]) a.push(VIBES[S.vibe]); if(LBIT[S.lang]) a.push(LANGS[S.lang]); if(S.mood&&S.mood!=='all') a.push(CHARS[S.mood]); return a.join(', ')||'всё подряд' }
+function paintTune(){ const on={vibe:VBIT[S.vibe]?S.vibe:'any',lang:LBIT[S.lang]?S.lang:'any',mood:S.mood||'all'};
+  Object.keys(on).forEach(k=>document.querySelectorAll('[data-'+k+']').forEach(b=>{ const y=b.dataset[k]===on[k]; b.classList.toggle('on',y); b.setAttribute('aria-checked',y) }));
+  const extra=[]; if(LBIT[S.lang]) extra.push(LANGS[S.lang]); if(on.mood!=='all') extra.push(CHARS[on.mood]); $('#tuneTx').textContent=extra.join(', ')||'Настроить волну'; $('.tune').classList.toggle('on',!!extra.length) }
+function tuneSheet(){ const row=(t,k,o)=>`<div class="tg"><h4>${t}</h4><div class="tc2" role="radiogroup" aria-label="${t}">${Object.entries(o).map(([v,n])=>`<button class="mood" role="radio" data-${k}="${v}">${n}</button>`).join('')}</div></div>`;
+  sheet(`<h3>Настройка волны</h3>${row('Настроение','vibe',VIBES)}${row('Язык','lang',LANGS)}${row('Что играть','mood',CHARS)}<button class="btn wide" data-act="closeSheet">Готово</button>`); paintTune() }
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const md=e.target.closest('[data-mood]');
-  if(md){ const was=S.mood||'all'; S.mood=md.dataset.mood; save(); renderHome(); if(was!==S.mood){ const names={all:'Всё подряд',hits:'Хиты',fresh:'Незнакомое',fav:'Любимое'};
-      P.nextId=null; if(PL[1-act]) PL[1-act].id=null;
-      if(P.mode==='set'&&P.waveSet){ P.setNextKey=null; toast(`Волна: ${names[S.mood]}. Подстроится со следующей подборки.`,2400) }
-      else if(P.mode==='wave'&&P.playing){ toast(`Волна: ${names[S.mood]}. Переключаю трек.`,2200); next(true) } else toast(`Волна: ${names[S.mood]}.`,2000) } return }
+  const md=e.target.closest('[data-vibe],[data-lang],[data-mood]'); if(md){ setTune(md.dataset); return }
   const b=e.target.closest('[data-act],[data-tab],[data-seg]'); if(!b) return;
   if(b.dataset.seg){collSeg=b.dataset.seg; document.querySelectorAll('#collSeg button').forEach(x=>x.classList.toggle('on',x===b)); renderColl(); return}
   const a=b.dataset.act;
@@ -1594,6 +1627,7 @@ document.addEventListener('click',e=>{
       const ids=ctxIds(ctx); const k=Math.max(0,ids.indexOf(id)); playList(ids.length?ids:[id],k,ctxName(ctx)); break }
     case 'playCtx': { const sk=ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null; if(sk&&sk.kind!=='track'&&!(CAT.get(sk.url)||{}).extra){ const all=setIds(sk.url), j=all.findIndex(i=>!isJunk(S.tracks[i])); playSet(sk.url,Math.max(0,j),sk.title); openPlayer(); break }
       playList(ctxIds(ctx),0,ctxName(ctx)); openPlayer(); break }
+    case 'tune': tuneSheet(); break;
     case 'artistWave': closeSheet(); startArtistWave(b.dataset.name); break;
     case 'morePl': plLimit+=150; renderPl(); break;
     case 'shuffleCtx': { const ids=ctxIds(ctx); for(let i=ids.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ids[i],ids[j]]=[ids[j],ids[i]]} playList(ids,0,ctxName(ctx)); openPlayer(); break }
@@ -1776,11 +1810,148 @@ const STARTER=[
   {v:10,title:'ЦИНК УРОДОВ',url:'https://soundcloud.com/zincoffreaks'},
   {v:10,title:'Андеграунд: Цинк Уродов, Тяжёлая Атлетика',url:'https://soundcloud.com/artiom-karasiov/sets/underground'},
   {v:10,title:'Андеграунд: УННВ, ТВЖ, Паша Техник',url:'https://soundcloud.com/nikita-yarovenko-867902813/sets/underground'},
-  {v:10,title:'Андеграунд: HDSH, Kunteynir',url:'https://soundcloud.com/user-981120683/sets/unde'}
+  {v:10,title:'Андеграунд: HDSH, Kunteynir',url:'https://soundcloud.com/user-981120683/sets/unde'},
+  {v:11,title:'Рэп сейчас: Kai Angel, Tape, BUSHIDO',url:'https://soundcloud.com/v1p2on3/sets/ru'},
+  {v:11,title:'Русский микс: 300 артистов',url:'https://soundcloud.com/user-333511396/sets/b7tsiddcemjc'},
+  {v:11,title:'Русские хиты разных лет',url:'https://soundcloud.com/dasha-114514664/sets/p26o57fk06ow'},
+  {v:11,title:'SCALLY, INSTASAMKA, Yanix и все-все',url:'https://soundcloud.com/zlatka-302793988/sets/me'},
+  {v:11,title:'Тёмный принц, madk1d, VILLIAN',url:'https://soundcloud.com/nikita-naumov-39553969/sets/progasi'},
+  {v:11,title:'FACE, uglystephan, SCALLY',url:'https://soundcloud.com/zhanay-323824549/sets/ya-pishu-diktant-v-tetrad'},
+  {v:11,title:'Андеграунд: УННВ, Kunteynir, Раскольников',url:'https://soundcloud.com/alexandr-volkov-285044720/sets/under'},
+  {v:11,title:'Oxxxymiron, MARKUL, OBLADAET',url:'https://soundcloud.com/user-654482803/sets/booom'},
+  {v:11,title:'Рэп для дороги',url:'https://soundcloud.com/radmir-timirzyanov/sets/fraks'},
+  {v:11,title:'Цинк Уродов, Пика, FT52',url:'https://soundcloud.com/svtss/sets/eleamgj5aakp'},
+  {v:11,title:'Чзх: странное и хорошее',url:'https://soundcloud.com/asko-kusko/sets/chzx'},
+  {v:11,title:'Нервы, Мот, ZippO',url:'https://soundcloud.com/gregzboy/sets/russian-rep'},
+  {v:11,title:'viperr: Kai Angel & 9mice',url:'https://soundcloud.com/b0gomerzkiy/sets/viperr'},
+  {v:11,title:'Русский пост-панк',url:'https://soundcloud.com/sarraogba/sets/russian-post-punk'},
+  {v:11,title:'Coldwave: Молчат Дома',url:'https://soundcloud.com/khaleyklein/sets/russian-coldwave-post-punk'},
+  {v:11,title:'Пост-панк и sovietwave',url:'https://soundcloud.com/fluviarch/sets/russian-postpunk-sovietwave'},
+  {v:11,title:'Грустная музыка',url:'https://soundcloud.com/user-519264776/sets/grustnaya-muzyka-sad-russian'},
+  {v:11,title:'Грустные песни: инди',url:'https://soundcloud.com/user-950907119/sets/grustnye-pesni-russkij'},
+  {v:11,title:'Грустное: Rauf & Faik, JONY',url:'https://soundcloud.com/alexis-leavell-696846693/sets/russian-sad-songs'},
+  {v:11,title:'Спокойные русские',url:'https://soundcloud.com/roma-kahcar/sets/spokojnye-ruskie'},
+  {v:11,title:'Чилл-рэп: FT52, kizaru',url:'https://soundcloud.com/user-863824902/sets/chill-russian-song'},
+  {v:11,title:'Танцевальные хиты',url:'https://soundcloud.com/russia-russia-russia/sets/russian-hits-dance-music'},
+  {v:11,title:'Вечеринка: русские хиты',url:'https://soundcloud.com/xzk-451554299/sets/russian-party-hits'},
+  {v:11,title:'GSPD',url:'https://soundcloud.com/user-311399573/sets/gspd'},
+  {v:11,title:'Танцевальное',url:'https://soundcloud.com/medievilmusic/sets/tanczevalnye-xity-2024'},
+  {v:11,r:'kz',title:'Қазақша: Moldanazar, Ayau',url:'https://soundcloud.com/kuanysh-marazikov/sets/kazaksha'},
+  {v:11,r:'kz',title:'Dimash и другие',url:'https://soundcloud.com/muratzhan-150519890/sets/ilhan'},
+  {v:11,r:'intl',title:'PluggnB: Summrs, Autumn!',url:'https://soundcloud.com/simphiwevevo/sets/pluggnb'},
+  {v:11,r:'intl',title:'Старый pluggnB',url:'https://soundcloud.com/ahmedisbored/sets/old-pluggnb'},
+  {v:11,r:'intl',title:'PluggnB: iayze, 14vvs',url:'https://soundcloud.com/6nemy/sets/my-pluggnb-playlist'},
+  {v:11,r:'intl',title:'LUCKI, Glokk40, Destroy Lonely',url:'https://soundcloud.com/sheridan-sebou/sets/ug-opium-pluggnb'},
+  {v:11,r:'intl',title:'Plugg',url:'https://soundcloud.com/undergroundplaylists/sets/plug'},
+  {v:11,r:'intl',title:'Digicore',url:'https://soundcloud.com/owen-cutter/sets/digicore'},
+  {v:11,r:'intl',title:'Hyperpop: glaive, ericdoa',url:'https://soundcloud.com/jeffrey-norris-495677731/sets/hyper-pop'},
+  {v:11,r:'intl',title:'Digicore и hyperpop',url:'https://soundcloud.com/thewavecache/sets/digicore-hyperpop-o'},
+  {v:11,r:'intl',title:'Sigilkore: 6arelyhuman, Odetari',url:'https://soundcloud.com/aciinom/sets/sigilkore'},
+  {v:11,r:'intl',title:'Krushclub, sigilkore',url:'https://soundcloud.com/8943798324793847/sets/silkore'},
+  {v:11,r:'intl',title:'Sigilkore: редкое',url:'https://soundcloud.com/rgndxzzk/sets/sigilkore'},
+  {v:11,r:'intl',title:'Bladee, Yung Lean, Thaiboy',url:'https://soundcloud.com/rusticpotato/sets/drain-gang'},
+  {v:11,r:'intl',title:'Drain Gang: большой сборник',url:'https://soundcloud.com/theonly_tangg/sets/drain-gang'},
+  {v:11,r:'intl',title:'Drain и похожее',url:'https://soundcloud.com/hi-x-273887317/sets/drainnnn'},
+  {v:11,r:'intl',title:'Drain Gang: лучшее',url:'https://soundcloud.com/kiiyo-637168868/sets/drain-gang'},
+  {v:11,r:'intl',title:'Trap metal',url:'https://soundcloud.com/jacob-boothby/sets/trap-metal'},
+  {v:11,r:'intl',title:'City Morgue, $UICIDEBOY$',url:'https://soundcloud.com/henry-valdez-945553790/sets/city-morgue'},
+  {v:11,r:'intl',title:'Arctic Monkeys, Billie Eilish, Lana',url:'https://soundcloud.com/araru-270347948/sets/my-playlist-7'},
+  {v:11,r:'intl',title:'Scream rap',url:'https://soundcloud.com/cheveyo-mills/sets/top-10-scream-rappers-trap'},
+  {v:11,r:'intl',title:'Gym phonk',url:'https://soundcloud.com/nikapogrebna/sets/gym-phonk-2024-aggressive'},
+  {v:11,r:'intl',title:'Gym phonk: злой',url:'https://soundcloud.com/high_phen/sets/gym-phonk-2025-aggressive'},
+  {v:11,r:'intl',title:'Gym phonk 2025',url:'https://soundcloud.com/user-18032518/sets/gym-phonk-2025-aggressive'},
+  {v:11,title:'Гуф',url:'https://soundcloud.com/guf-539121153'},
+  {v:11,title:'2hug',url:'https://soundcloud.com/twohug'},
+  {v:11,title:'SLIMUS',url:'https://soundcloud.com/slimstvo'},
+  {v:11,title:'T-Fest',url:'https://soundcloud.com/tfest'},
+  {v:11,title:'королевский XVII',url:'https://soundcloud.com/royalxvii'},
+  {v:11,title:'ROCKET',url:'https://soundcloud.com/supremeswings'},
+  {v:11,title:'Полка',url:'https://soundcloud.com/polka90006'},
+  {v:11,title:'ALBLAK 52',url:'https://soundcloud.com/alblaker'},
+  {v:11,title:'Гио Пика',url:'https://soundcloud.com/giopiiika'},
+  {v:11,title:'Паша Техник',url:'https://soundcloud.com/originalpashatechnique'},
+  {v:11,title:'Artik & Asti',url:'https://soundcloud.com/artikandasti'},
+  {v:11,title:'YASMI',url:'https://soundcloud.com/yasmi-166296910'},
+  {v:11,title:'FEDUK',url:'https://soundcloud.com/fedukone'},
+  {v:11,title:'HDSH',url:'https://soundcloud.com/hdshrap'},
+  {v:11,title:'JONY',url:'https://soundcloud.com/jony-me'},
+  {v:11,title:'паранойя',url:'https://soundcloud.com/wheredyoufindthisbruh'},
+  {v:11,title:'Перемотка',url:'https://soundcloud.com/gruppa-peremotka'},
+  {v:11,title:'madk1d',url:'https://soundcloud.com/madk1d9'},
+  {v:11,title:'Рем Дигга',url:'https://soundcloud.com/rem-digga-592765512'},
+  {v:11,title:'misha javas',url:'https://soundcloud.com/misha-javas'},
+  {v:11,title:'лаф',url:'https://soundcloud.com/lafkrat'},
+  {v:11,title:'ЛУНА',url:'https://soundcloud.com/luna_official'},
+  {v:11,title:'тёмный принц',url:'https://soundcloud.com/darkprinceee'},
+  {v:11,title:'tewiq',url:'https://soundcloud.com/tewiq'},
+  {v:11,title:'Хаски',url:'https://soundcloud.com/huskymus'},
+  {v:11,title:'GONE.Fludd',url:'https://soundcloud.com/gonefluddmus'},
+  {v:11,title:'Aarne',url:'https://soundcloud.com/aarnenba'},
+  {v:11,title:'ЛСП',url:'https://soundcloud.com/lspolegi'},
+  {v:11,title:'LILDRUGHILL',url:'https://soundcloud.com/lildrughill1'},
+  {v:11,title:'waunty',url:'https://soundcloud.com/waunty'},
+  {v:11,title:'Sqwore',url:'https://soundcloud.com/sqwore-295016421'},
+  {v:11,title:'ELMAN',url:'https://soundcloud.com/elman-raava'},
+  {v:11,title:'LUCAVEROS',url:'https://soundcloud.com/lucaveros'},
+  {v:11,title:'мистер модератор',url:'https://soundcloud.com/mrmoderator'},
+  {v:11,title:'Руки Вверх',url:'https://soundcloud.com/ryki-vverh'},
+  {v:11,title:'Обильный',url:'https://soundcloud.com/obilniy'},
+  {v:11,title:'впустоте',url:'https://soundcloud.com/vpustote'},
+  {v:11,title:'Ivan Dorn',url:'https://soundcloud.com/ivandorn-com'},
+  {v:11,title:'Натали',url:'https://soundcloud.com/natalimusic'},
+  {v:11,title:'nkeeei, uniqe, shilovets',url:'https://soundcloud.com/nkeeei-uniqe-shilovets'},
+  {v:11,title:'УННВ',url:'https://soundcloud.com/user-58116372'},
+  {v:11,title:'angelgrind',url:'https://soundcloud.com/angelgrind'},
+  {v:11,title:'Helmet',url:'https://soundcloud.com/a-helmet999'},
+  {v:11,title:'MACAN: альбомы',url:'https://soundcloud.com/macan-sc'},
+  {v:11,title:'YUNG TRAPPA: альбомы',url:'https://soundcloud.com/treezymonster812'},
+  {v:11,title:'Miyagi: раннее',url:'https://soundcloud.com/umshakalaka'},
+  {v:11,r:'kz',title:'Gruppa Skryptonite',url:'https://soundcloud.com/gruppaskryptonite'},
+  {v:11,r:'kz',title:'104',url:'https://soundcloud.com/musica36-104'},
+  {v:11,r:'kz',title:'Galymzhan Moldanazar',url:'https://soundcloud.com/galymzhan-moldanazar'},
+  {v:11,r:'kz',title:'Q-pop',url:'https://soundcloud.com/q-pop'},
+  {v:11,r:'intl',title:'Lil Peep: альбомы',url:'https://soundcloud.com/lil_peep'},
+  {v:11,r:'intl',title:'Playboi Carti: альбомы',url:'https://soundcloud.com/playboicarti'},
+  {v:11,r:'intl',title:'XXXTENTACION',url:'https://soundcloud.com/jahseh-onfroy'},
+  {v:11,r:'intl',title:'Nettspend',url:'https://soundcloud.com/nettspend'},
+  {v:11,r:'intl',title:'Summrs',url:'https://soundcloud.com/summrs'},
+  {v:11,r:'intl',title:'KORDHELL',url:'https://soundcloud.com/kordhell'},
+  {v:11,r:'intl',title:'Cold Hart',url:'https://soundcloud.com/coldhart'},
+  {v:11,r:'intl',title:'HAARPER',url:'https://soundcloud.com/haarper'},
+  {v:11,r:'intl',title:'KILLSTATION',url:'https://soundcloud.com/killstation'},
+  {v:11,r:'intl',title:'nedarb',url:'https://soundcloud.com/nedarbnagrom'},
+  {v:11,r:'intl',title:'fakemink',url:'https://soundcloud.com/fakemink'},
+  {v:11,r:'intl',title:'SXMPRA',url:'https://soundcloud.com/sxmpra'},
+  {v:11,r:'intl',title:'Mackned',url:'https://soundcloud.com/mackned'},
+  {v:11,r:'intl',title:'Kaito Shoma',url:'https://soundcloud.com/kaitoshoma'},
+  {v:11,r:'intl',title:'Dxrk',url:'https://soundcloud.com/prodbydxrk'},
+  {v:11,r:'intl',title:'GHOSTFACE PLAYA',url:'https://soundcloud.com/ghostfaceplaya'},
+  {v:11,r:'intl',title:'Nine Vicious',url:'https://soundcloud.com/ninesomnia'},
+  {v:11,r:'intl',title:'Autumn!',url:'https://soundcloud.com/twinuzis'},
+  {v:11,r:'intl',title:'JGRXXN',url:'https://soundcloud.com/jgrxxn'},
+  {v:11,r:'intl',title:'HORSE HEAD',url:'https://soundcloud.com/horsehead1990'},
+  {v:11,r:'intl',title:'Wicca Phase',url:'https://soundcloud.com/wiccaphasespringseternal'},
+  {v:11,r:'intl',title:'$NOT',url:'https://soundcloud.com/sn0t'},
+  {v:11,r:'intl',title:'IVOXYGEN',url:'https://soundcloud.com/ivoxxxygen'},
+  {v:11,r:'intl',title:'BEXEY',url:'https://soundcloud.com/bexeyswan'},
+  {v:11,r:'intl',title:'Sidewalks and Skeletons',url:'https://soundcloud.com/sidewalksandskeletons'},
+  {v:11,r:'intl',title:'Hensonn',url:'https://soundcloud.com/hensonnmusic'},
+  {v:11,r:'intl',title:'2hollis',url:'https://soundcloud.com/2hollis'},
+  {v:11,r:'intl',title:'Fat Nick',url:'https://soundcloud.com/fatnick'},
+  {v:11,r:'intl',title:'Lil Tecca',url:'https://soundcloud.com/liltecca'},
+  {v:11,r:'intl',title:'lucy bedroque',url:'https://soundcloud.com/lucybedroque'},
+  {v:11,r:'intl',title:'Brennan Savage',url:'https://soundcloud.com/brennansavage'},
+  {v:11,r:'intl',title:'KUTE',url:'https://soundcloud.com/kutemane'},
+  {v:11,r:'intl',title:'PHARMACIST',url:'https://soundcloud.com/pharmasix'},
+  {v:11,r:'intl',title:'1oneam',url:'https://soundcloud.com/xx1oneam'},
+  {v:11,r:'intl',title:'bleood',url:'https://soundcloud.com/bleoodbath'},
+  {v:11,r:'intl',title:'ian',url:'https://soundcloud.com/suburbancerberus'},
+  {v:11,r:'intl',title:'BOYFROOT',url:'https://soundcloud.com/boyfroot'},
+  {v:11,r:'intl',title:'Kankan',url:'https://soundcloud.com/fuckkkankan'}
 ];
 function applyRegions(){ STARTER.forEach(x=>{ const s=S.sources.find(y=>y.url===x.url); if(s&&!s.region) s.region=x.r||'ru' }) }
 function seedStarter(){ applyRegions();
-  const have=S.seeded||0, V=10; if(have>=V) return; S.seeded=V;
+  const have=S.seeded||0, V=11; if(have>=V) return; S.seeded=V;
   STARTER.filter(x=>(x.v||1)>have||(have===8&&x.v===8)).forEach(x=>{ if(!S.sources.some(s=>s.url===x.url)) S.sources.push({url:x.url,title:x.title,ids:[],status:'scan',kind:srcKind(x.url),added:Date.now(),starter:1,region:x.r||'ru'}) }); applyRegions();
   fillStarters(); save(); renderLists();
 }
@@ -1800,7 +1971,7 @@ function paintAcct(){
   $('#acctLbl').textContent=user?'Аккаунт':'Войти';
   const st=$('#acctSt'); st.className='st'+(user?(syncState==='busy'?' busy':syncState==='err'?' err':' ok'):'');
 }
-const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent','seeded','mood','shuffle'];
+const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent','seeded','mood','vibe','lang','shuffle'];
 const snapshot=()=>{const o={}, own=ownData(); SYNC_KEYS.forEach(k=>o[k]=own[k]); return o};
 function uniq(a){return [...new Set(a)]}
 function mergeData(loc,rem){ // union of both sides, used only when both changed
