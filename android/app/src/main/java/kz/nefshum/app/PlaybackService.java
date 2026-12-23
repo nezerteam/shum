@@ -5,11 +5,14 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -35,6 +38,12 @@ public class PlaybackService extends Service {
     String title = "nefshum", artist = "", artUrl = "";
     boolean playing = false;
     Bitmap art;
+    long pos = PlaybackState.PLAYBACK_POSITION_UNKNOWN, dur = 0;
+
+    /** Headphones pulled out: pause instead of playing out loud. */
+    final BroadcastReceiver noisy = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { MainActivity.command("pause"); }
+    };
 
     /** Called from the page through the JS bridge. */
     static void update(Context ctx, String title, String artist, boolean playing, String artUrl) {
@@ -68,11 +77,13 @@ public class PlaybackService extends Service {
             @Override public void onPause() { MainActivity.command("pause"); }
             @Override public void onSkipToNext() { MainActivity.command("next"); }
             @Override public void onSkipToPrevious() { MainActivity.command("prev"); }
+            @Override public void onSeekTo(long ms) { pos = ms; MainActivity.seek(ms); paintState(); }
         });
         session.setActive(true);
         PowerManager pm = getSystemService(PowerManager.class);
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nefshum:playback");
         wake.setReferenceCounted(false);
+        registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
     }
 
     @Override
@@ -95,25 +106,42 @@ public class PlaybackService extends Service {
     }
 
     void apply(String t, String ar, boolean p, String url) {
-        title = t == null || t.isEmpty() ? "nefshum" : t;
+        String nt = t == null || t.isEmpty() ? "nefshum" : t;
+        if (!nt.equals(title)) { pos = 0; dur = 0; }
+        title = nt;
         artist = ar == null ? "" : ar;
         playing = p;
         if (url != null && !url.equals(artUrl)) { artUrl = url; art = null; loadArt(url); }
         goForeground();
     }
 
-    void goForeground() {
-        session.setMetadata(new MediaMetadata.Builder()
+    void progress(long p, long d) {
+        boolean newLength = d != dur;
+        pos = p; dur = d;
+        if (newLength) paintMeta();
+        paintState();
+    }
+
+    void paintMeta() {
+        MediaMetadata.Builder m = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
-                .build());
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+        if (dur > 0) m.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+        session.setMetadata(m.build());
+    }
+
+    void paintState() {
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
+                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, pos, playing ? 1f : 0f)
                 .build());
+    }
+
+    void goForeground() {
+        paintMeta();
+        paintState();
         if (playing) wake.acquire(4 * 60 * 60 * 1000L); else if (wake.isHeld()) wake.release();
 
         Notification n = build();
@@ -126,7 +154,7 @@ public class PlaybackService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), imm);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        b.setSmallIcon(android.R.drawable.ic_media_play)
+        b.setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(artist)
                 .setLargeIcon(art)
@@ -164,6 +192,7 @@ public class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         instance = null;
+        try { unregisterReceiver(noisy); } catch (Exception ignored) { }
         if (wake != null && wake.isHeld()) wake.release();
         if (session != null) session.release();
         super.onDestroy();
