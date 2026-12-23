@@ -29,6 +29,13 @@ jobs:
       - name: Build APK
         run: gradle -p android assembleRelease --no-daemon --stacktrace
 
+      - name: Check signatures
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --verbose --min-sdk-version 21 android/app/build/outputs/apk/release/app-release.apk
+          $BT/aapt2 dump badging android/app/build/outputs/apk/release/app-release.apk | head -20
+          $BT/zipalign -c -v 4 android/app/build/outputs/apk/release/app-release.apk | tail -1
+
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
