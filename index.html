@@ -64,23 +64,6 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 .dim{color:var(--bone-dim)}
 
 /* wave hero: the one loud element */
-.wave{position:relative;display:block;width:100%;margin:10px 0 4px;padding:40px 26px 36px 36px;min-height:232px;text-align:left;color:var(--ink);
-  background:var(--pink);border-radius:46% 54% 41% 59% / 58% 44% 56% 42%;transform:rotate(-2.2deg);
-  box-shadow:6px 7px 0 var(--ink)}
-.wave::before{content:"";position:absolute;width:86px;height:28px;top:-6px;left:12%;transform:rotate(-8deg);
-  background:rgba(232,226,212,.72);clip-path:polygon(0 8%,6% 0,12% 10%,20% 2%,30% 9%,42% 0,55% 8%,66% 1%,78% 9%,88% 0,100% 7%,98% 92%,90% 100%,80% 91%,68% 100%,55% 92%,42% 100%,30% 92%,18% 100%,8% 92%,0 100%)}
-.wave-title{font-weight:800;font-size:40px;line-height:.95;letter-spacing:-.02em;position:relative;z-index:1}
-.wave-line{display:block;width:150px;height:26px;margin:10px 0 0 -2px;overflow:visible}
-.wave-line path{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-dasharray:18 10}
-.wave.playing .wave-line path{animation:flow 1.1s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-56}}
-.pol{position:absolute;right:20px;top:-18px;width:96px;padding:6px 6px 18px;background:var(--bone);transform:rotate(7deg);box-shadow:4px 5px 0 var(--ink);transition:opacity .4s,transform .5s var(--ease);z-index:2}
-.pol.empty{opacity:0;transform:rotate(14deg) translateY(-8px)}
-.pol .im{width:84px;height:84px;background:var(--concrete-3);overflow:hidden}
-.pol .im img{width:100%;height:100%;object-fit:cover}
-.pol .cap{font-family:var(--hand);font-size:15px;line-height:1;margin-top:5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pol::before{content:"";position:absolute;width:54px;height:18px;top:-9px;left:21px;transform:rotate(-6deg);background:rgba(232,226,212,.75);
-  clip-path:polygon(0 10%,8% 0,16% 12%,26% 2%,38% 10%,50% 0,62% 10%,74% 1%,86% 10%,100% 6%,98% 92%,88% 100%,76% 90%,62% 100%,50% 90%,36% 100%,24% 92%,12% 100%,0 92%)}
 .greet{font-family:var(--hand);font-size:21px;color:var(--bone-dim);margin:4px 0 0 4px;transform:rotate(-2deg)}
 .moods{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:26px 0 0;padding:4px 0 6px}
 .moods::-webkit-scrollbar{display:none}
@@ -105,8 +88,6 @@ body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:100
 .wave-sub{font-family:var(--hand);font-size:21px;margin-top:6px;max-width:17ch;line-height:1.1}
 .wave-btn{position:absolute;right:26px;bottom:28px;width:64px;height:64px;border-radius:50%;background:var(--ink);color:var(--pink);display:grid;place-items:center}
 .wave-btn svg{width:28px;height:28px}
-.wave.playing{animation:wob 5s ease-in-out infinite}
-@keyframes wob{0%,100%{border-radius:46% 54% 41% 59% / 58% 44% 56% 42%}50%{border-radius:54% 46% 57% 43% / 45% 57% 43% 55%}}
 .bars{display:inline-flex;gap:3px;align-items:flex-end;height:16px;margin-left:6px;vertical-align:-2px}
 .bars i{width:3px;background:currentColor;border-radius:2px;animation:bar 1s ease-in-out infinite}
 .bars i:nth-child(2){animation-delay:-.3s}.bars i:nth-child(3){animation-delay:-.6s}
@@ -317,8 +298,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(120% 60% at 20% 0%,rgba(139,144,153,.16),transparent 60%),radial-gradient(90% 50% at 90% 10%,rgba(139,144,153,.10),transparent 60%),radial-gradient(140% 70% at 50% 110%,rgba(139,144,153,.08),transparent 70%)}
 #app{z-index:1}
 .view{position:relative}
-.graves{position:absolute;left:-18px;right:-18px;top:-8px;width:calc(100% + 36px);height:150px;color:#24262c;z-index:0;pointer-events:none;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%)}
 .top,.wave,.moods,#homeRest,.kzwave{position:relative;z-index:1}
 .kzwave{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:18px;padding:18px 18px 18px 22px;border-radius:20px;text-align:left;color:var(--bone);
   background:radial-gradient(100% 90% at 15% 0%,rgba(255,255,255,.10),transparent 55%),linear-gradient(165deg,#25262c,#16171b);box-shadow:0 14px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
@@ -339,18 +318,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .h2 .scr{color:var(--fog)}
 .acct{border:1px solid var(--bone-faint);background:rgba(8,9,11,.6)}
 .acct .dot,.acct.in .dot{background:var(--chrome);color:var(--ink)}
-/* hero: black leather, stitched, rhinestone play */
-.wave{color:var(--bone);border-radius:26px;transform:none;box-shadow:0 18px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08);
-  background:
-    radial-gradient(120% 80% at 18% 12%,rgba(255,255,255,.13),transparent 45%),
-    radial-gradient(90% 70% at 85% 90%,rgba(255,255,255,.06),transparent 50%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E"),
-    linear-gradient(170deg,#26272d,#16171b 70%)}
-.wave::before{content:"";position:absolute;inset:9px;border:1.5px dashed rgba(235,235,231,.22);border-radius:19px;background:none;clip-path:none;width:auto;height:auto;top:9px;left:9px;transform:none;pointer-events:none}
-.wave.playing{animation:none}
-.wave-title{font-family:var(--title);font-weight:400;font-size:44px;line-height:1;letter-spacing:.01em;text-shadow:0 2px 0 #000}
-.wave-line path{stroke:var(--fog);stroke-width:3;stroke-dasharray:3 7}
-.wave-sub{color:var(--fog)}
 .wave-btn,.play{background:var(--chrome);color:var(--ink);border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 8px 24px rgba(0,0,0,.6),0 0 22px rgba(255,255,255,.12)}
 .wave-btn::before,.play::before{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle,#fff 0 1.5px,rgba(255,255,255,.35) 2px,transparent 2.6px) 0 0/7px 7px;
@@ -359,14 +326,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .wave-btn{width:66px;height:66px}
 .play{position:relative;width:86px;height:86px;transform:none}
 .play:active{transform:scale(.95)}
-/* flash-photo print instead of a polaroid with tape */
-.pol{background:#f4f4f1;padding:5px 5px 16px;transform:rotate(5deg);box-shadow:0 10px 30px rgba(0,0,0,.7)}
-.pol::before{display:none}
-.pol .im{position:relative}
-.pol .im::after,.cover::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+.cover::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
   background:radial-gradient(60% 55% at 28% 22%,rgba(255,255,255,.38),transparent 60%),radial-gradient(130% 120% at 50% 50%,transparent 55%,rgba(0,0,0,.55))}
-.pol .im img,.cover img,.card .ph img,.trow .art img,.mini-in .art img{filter:contrast(1.15) saturate(.7) brightness(1.04)}
-.pol .cap{color:#111}
+.cover img,.card .ph img,.trow .art img,.mini-in .art img{filter:contrast(1.15) saturate(.7) brightness(1.04)}
 /* moods */
 .mood{border:1px solid var(--bone-faint);color:var(--fog);font-family:var(--ui);font-weight:700}
 .mood.on{background:var(--bone);border:1px solid var(--bone);transform:none}
@@ -405,6 +367,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .mini-bar{background:var(--red);box-shadow:0 0 8px var(--red)}
 #sheet{background:#1c1d22;border-top:1px solid rgba(235,235,231,.08)}
 #toast{background:#1f2026;color:var(--bone);border-left:3px solid var(--red);transform:translate(-50%,-220%);box-shadow:0 14px 40px rgba(0,0,0,.7)}
+#toast:not(.on){box-shadow:none}
 #toast.on{transform:translate(-50%,0)}
 .btn{background:var(--bone);color:var(--ink)}
 .btn.red{background:var(--chrome);color:var(--ink)}
@@ -417,6 +380,64 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .ll.cur .w.on,.ll.cur .w.now{filter:drop-shadow(0 0 10px rgba(255,255,255,.18))}
 .lyr .ll{font-family:var(--ui)}
 .noart{font-family:var(--logo)}
+
+/* ---- hero: living chrome thorns, the play button is the core ---- */
+.logo{font-size:58px}
+.top{margin-bottom:0;align-items:center}
+.wave{display:flex;flex-direction:column;align-items:center;width:100%;color:var(--bone);text-align:center;padding:0 0 6px}
+.wave-glow{position:absolute;left:-30%;right:-30%;top:-40px;height:420px;background-size:cover;background-position:center;filter:blur(60px) saturate(1.3);opacity:.42;pointer-events:none;
+  -webkit-mask-image:radial-gradient(closest-side,#000 10%,transparent);mask-image:radial-gradient(closest-side,#000 10%,transparent)}
+.orb{position:relative;display:grid;place-items:center;width:100%;height:min(80vw,316px,40vh)}
+#orb{position:absolute;left:50%;top:50%;width:min(100vw,390px,50vh);height:min(100vw,390px,50vh);transform:translate(-50%,-50%);pointer-events:none}
+.wave-btn{position:relative;right:auto;bottom:auto;width:92px;height:92px;display:grid;place-items:center}
+.wave-btn svg{width:38px;height:38px}
+.wave:active .wave-btn{transform:scale(.95)}
+.wave-btn,.play{transition:transform .2s var(--ease)}
+.wave-tx{position:relative;display:block;width:100%}
+.wave-title{display:block;font-family:var(--title);font-size:clamp(42px,13.4vw,54px);line-height:1;color:#fff;white-space:nowrap}
+.wave-sub{display:block;margin:12px auto 0;max-width:30ch;font-family:var(--ui);font-size:15px;font-weight:600;line-height:1.35;color:rgba(235,235,231,.72);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.moods{gap:6px;margin-top:22px}
+.mood{padding:11px clamp(8px,2.7vw,13px);font-size:clamp(11px,3.05vw,12.5px);white-space:nowrap;color:rgba(235,235,231,.75)}
+/* cover strips: cut photos of who is inside */
+.strips{position:absolute;inset:0 -12px;display:flex;overflow:hidden;border-radius:inherit;pointer-events:none}
+.strips:empty{display:none}
+.strips i{flex:1;margin:0 -9px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.3);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.strips::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,rgba(19,20,24,.92) 0%,rgba(19,20,24,.62) 48%,rgba(19,20,24,.25))}
+.kzwave{min-height:132px;overflow:hidden;align-items:flex-end;padding:18px 20px}
+.kzwave::before,.tile.likes::before{display:none}
+.kz-txt,.kz-btn,.tile>svg,.tile>span:not(.strips){position:relative;z-index:1}
+.kz-t{font-size:33px}
+.kz-s{font-family:var(--ui);font-size:13px;font-weight:600;color:rgba(235,235,231,.78)}
+.tiles{gap:12px;margin-top:12px}
+.tile{min-height:138px;overflow:hidden;border-radius:20px}
+.kzwave{border-radius:20px}
+.tile .tt{font-size:21px}
+.tile.likes .strips::after{background:linear-gradient(to top,rgba(19,20,24,.94) 8%,rgba(19,20,24,.35))}
+.tile.likes .tc{font-family:var(--ui);font-size:13px;font-weight:600;margin-top:5px;display:block}
+.tile.pls .tt{font-size:34px}
+.h2{font-size:27px;margin:42px 0 18px}
+.page-title{font-size:44px}
+.card{flex-basis:152px}
+.card .ph{width:152px;height:152px}
+.card .t{font-size:13.5px;font-weight:700}.card .a{font-size:12px}
+.artist{flex-basis:108px}
+.artist .av{width:104px;height:104px}
+.artist .n{font-size:12.5px;font-weight:700}
+/* player takes the colour of the track */
+.p-bg{opacity:.85;filter:blur(60px) saturate(1.25)}
+.p-bg.b{opacity:0}
+.p-bg::after{background:linear-gradient(to bottom,rgba(19,20,24,.35),rgba(19,20,24,.55) 45%,rgba(19,20,24,.9) 88%)}
+.p-from{color:rgba(235,235,231,.8)}
+.cover{border:0;border-radius:16px;transform:none;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.p-title{font-size:30px;line-height:1.05}
+.p-artist{color:rgba(235,235,231,.75)}
+.ctrl{background:rgba(255,255,255,.08);border-radius:999px;height:76px;padding:0 16px}
+.ctrl .ib svg{fill:currentColor}
+.ll{color:rgba(255,255,255,.34)}.ll.past{color:rgba(255,255,255,.44)}
+.ll{font-size:29px}
+/* nothing peeks out between the mini player and the tabs */
+#tabs{background:#131418}
+#tabs::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:84px;background:linear-gradient(to top,#131418 30%,rgba(19,20,24,0));pointer-events:none}
 
 /* ================= desktop (like a desktop music app) ================= */
 .dk{display:none}
@@ -433,11 +454,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   #views>.view{max-width:1180px;margin:0 auto}
   .top .logo{display:none}
   .top{margin-bottom:24px}
-  .wave{min-height:260px;padding:46px 48px 44px}
-  .wave-title{font-size:64px}
-  .wave-sub{font-size:24px;max-width:none}
-  .wave-btn{width:84px;height:84px;right:44px;bottom:40px}
-  .pol{right:150px;top:-20px;width:120px}.pol .im{width:108px;height:108px}
   .moods{justify-content:flex-start}
   .kzwave{max-width:none}
   .tiles{grid-template-columns:repeat(2,minmax(0,340px))}
@@ -486,6 +502,39 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   .ll{font-size:30px}
   #bLyr{display:none}
   #player.lyrics .cover-wrap{width:min(440px,46dvh);height:auto;min-width:150px;opacity:1;flex:0 0 auto;margin:auto}
+  .top{margin-bottom:0;position:relative;z-index:3}
+  .side-logo{font-size:50px}
+  #tabs::before{display:none}
+  .wave{flex-direction:row-reverse;justify-content:space-between;text-align:left;padding:0 0 10px;min-height:400px}
+  .wave-glow{left:30%;right:-12%;top:-80px;height:600px;opacity:.5}
+  .orb{width:clamp(330px,33vw,460px);height:400px;flex:0 0 clamp(330px,33vw,460px)}
+  #orb{width:clamp(400px,40vw,560px);height:clamp(400px,40vw,560px)}
+  .wave-btn{width:120px;height:120px}.wave-btn svg{width:48px;height:48px}
+  .wave-tx{flex:1;min-width:0}
+  .wave-title{font-size:clamp(64px,8.2vw,124px);line-height:.94}
+  .wave-title span{display:block}
+  .wave-sub{font-size:18px;margin:20px 0 0;max-width:36ch}
+  .mood{padding:12px 18px;font-size:14px}
+  #v-home{--rowh:168px}
+  .kzwave{min-height:var(--rowh)}
+  .kz-t{font-size:48px}.kz-s{font-size:15px}
+  .kz-btn{flex-basis:68px;width:68px;height:68px}
+  .tiles{grid-template-columns:1fr 1fr!important}
+  .tile{min-height:var(--rowh);transform:none!important;padding:22px 24px}
+  .tile .tt{font-size:32px}.tile.pls .tt{font-size:46px}
+  .h2{font-size:34px;margin:52px 0 20px}
+  .page-title{font-size:60px}
+  .hscroll>:first-child,.artists>:first-child{margin-left:0}
+  .artist{flex-basis:136px}.artist .av{width:128px;height:128px}
+  .artists{gap:22px 20px}
+  .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 18px;overflow:visible}
+  .recent .card{display:grid;grid-template-columns:60px 1fr;grid-template-rows:auto auto;column-gap:14px;align-content:center;padding:8px;border-radius:12px}
+  .recent .card:hover{background:rgba(235,235,231,.06)}
+  .recent .card .ph{grid-row:1/3;width:60px;height:60px;border:0;border-radius:9px;transform:none}
+  .recent .card .t{margin:0;align-self:end;-webkit-line-clamp:1}
+  .recent .card .a{align-self:start}
+  .p-title{font-size:38px}
+  .ll{font-size:36px}
 }
 </style>
 </head>
@@ -499,11 +548,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         <button class="acct" id="acctBtn" data-act="account"><span class="dot">?</span><span id="acctLbl">Войти</span><span class="st" id="acctSt"></span></button>
       </div>
       <button class="wave" id="waveHero" data-act="wave">
-        <div class="wave-title">Моя<br>волна</div>
-        <svg class="wave-line" viewBox="0 0 150 26" aria-hidden="true"><path d="M3 13c9-14 18-14 27 0s18 14 27 0 18-14 27 0 18 14 27 0 18-14 27 0"/></svg>
-        <div class="wave-sub" id="waveSub">подстроится под твои лайки и скипы</div>
-        <span class="wave-btn" id="waveBtn"></span>
-        <span class="pol empty" id="pol" aria-hidden="true"><span class="im" id="polIm" style="display:block"></span><span class="cap" id="polCap" style="display:block"></span></span>
+        <span class="wave-glow" id="waveGlow" aria-hidden="true"></span>
+        <span class="orb"><canvas id="orb" aria-hidden="true"></canvas><span class="wave-btn" id="waveBtn"></span></span>
+        <span class="wave-tx"><span class="wave-title">Моя <span>волна</span></span><span class="wave-sub" id="waveSub">подстроится под твои лайки и скипы</span></span>
       </button>
       <div class="moods" id="moods" role="radiogroup" aria-label="Настроение волны">
         <button class="mood" data-mood="all" role="radio">Всё подряд</button>
@@ -512,7 +559,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         <button class="mood" data-mood="fav" role="radio">Любимое</button>
       </div>
       <button class="kzwave" id="kzWave" data-act="kzwave">
-        <span class="kz-txt"><span class="kz-t">Волна: Казахстан</span><span class="kz-s" id="kzSub">только казахстанские артисты</span></span>
+        <span class="strips" id="kzStrips" aria-hidden="true"></span>
+        <span class="kz-txt"><span class="kz-t">Казахстан</span><span class="kz-s" id="kzSub">только казахстанские артисты</span></span>
         <span class="kz-btn" id="kzBtn"></span>
       </button>
       <div id="homeRest"></div>
@@ -1124,11 +1172,12 @@ function plCover(p){ const arts=p.ids.map(i=>S.tracks[i]).filter(m=>m&&m.art).sl
 
 function greetText(){const h=new Date().getHours(); return h>=5&&h<12?'доброе утро':h>=12&&h<18?'добрый день':h>=18&&h<23?'добрый вечер':'доброй ночи'}
 function artistsList(){ return S.sources.map((s,k)=>({s,k})).filter(x=>x.s.kind==='user'&&x.s.status==='ok'&&x.s.ids.length) }
+const strips=a=>a.map(u=>`<i style="background-image:url('${esc(u)}')"></i>`).join('');
 function renderHome(){
   const rec=S.recent.filter(i=>S.tracks[i]&&S.tracks[i].title).slice(0,12);
-  let h=`<div class="tiles"><button class="tile likes" data-act="openLikes">${ic('heart')}<span><span class="tt" style="display:block">Мне нравится</span><span class="tc">${S.likes.length?S.likes.length+' '+plural(S.likes.length):'жми сердечко'}</span></span></button>
+  let h=`<div class="tiles"><button class="tile likes" data-act="openLikes"><span class="strips" aria-hidden="true">${strips(S.likes.map(i=>S.tracks[i]).filter(m=>m&&m.art).slice(0,4).map(m=>m.art))}</span>${ic('heart')}<span><span class="tt" style="display:block">Мне нравится</span><span class="tc">${S.likes.length?S.likes.length+' '+plural(S.likes.length):'жми сердечко'}</span></span></button>
     <button class="tile pls" data-act="openPls">${ic('stack')}<span><span class="tt" style="display:block">Плейлисты</span><span class="tc">${S.playlists.length?S.playlists.length+' шт.':'собери свой'}</span></span></button></div>`;
-  if(rec.length) h+=`<div class="h2">Недавно играло</div><div class="hscroll">${rec.map((i,k)=>{const m=S.tracks[i],p=parse(m);return `<button class="card" data-act="playIn" data-ctx="recent" data-id="${i}"><div class="ph" style="--r:${(k%3-1)*1.6}deg">${artHTML(m)}</div><div class="t">${esc(p.title)}</div><div class="a">${esc(p.artist)}</div></button>`}).join('')}</div>`;
+  if(rec.length) h+=`<div class="h2">Недавно играло</div><div class="hscroll recent">${rec.map((i,k)=>{const m=S.tracks[i],p=parse(m);return `<button class="card" data-act="playIn" data-ctx="recent" data-id="${i}"><div class="ph" style="--r:${(k%3-1)*1.6}deg">${artHTML(m)}</div><div class="t">${esc(p.title)}</div><div class="a">${esc(p.artist)}</div></button>`}).join('')}</div>`;
   const ar=artistsList(); if(ar.length) h+=`<div class="h2">Артисты</div><div class="artists">${ar.map(({s,k},j)=>`<button class="artist" data-act="openSrc" data-k="${k}"><div class="av" style="--r:${(j%3-1)*3}deg">${s.art?`<img src="${esc(s.art)}" alt="" loading="lazy">`:`<div class="noart" style="background:var(--pink)">${esc(s.title.charAt(0))}</div>`}</div><div class="n">${esc(s.title)}</div></button>`).join('')}</div>`;
   if(S.playlists.length) h+=`<div class="h2">Твои плейлисты</div><div class="hscroll">${S.playlists.map((p,k)=>`<button class="card" data-act="openPl" data-pid="${p.id}"><div class="ph" style="--r:${(k%3-1)*1.4}deg">${plCover(p)}</div><div class="t">${esc(p.name)}</div><div class="a">${p.ids.length} ${plural(p.ids.length)}</div></button>`).join('')}</div>`;
   if(!S.sources.length) h+=`<div class="start"><div class="hand">С чего начать</div><ol>
@@ -1140,11 +1189,11 @@ function renderHome(){
   document.querySelectorAll('.mood').forEach(b=>{const on=b.dataset.mood===(S.mood||'all'); b.classList.toggle('on',on); b.setAttribute('aria-checked',on)});
   const kz=isWave()&&P.waveRegion==='kz', mainW=isWave()&&!P.waveRegion;
   $('#kzBtn').innerHTML=ic(kz&&P.playing?'pause':'play',true); $('#kzSub').innerHTML=kz&&P.id&&!P.armed?'сейчас несёт<span class="bars"><i></i><i></i><i></i></span>':'только казахстанские артисты';
-  const cm=P.id&&mainW?S.tracks[P.id]:null, pol=$('#pol');
-  pol.classList.toggle('empty',!cm);
-  if(cm){ const nh=cm.art?`<img src="${esc(cm.art)}" alt="">`:artHTML(cm); if($('#polIm').dataset.id!==cm.id){$('#polIm').innerHTML=nh; $('#polIm').dataset.id=cm.id} $('#polCap').textContent=cm.title?parse(cm).title:'' }
+  const cm=P.id&&mainW&&!P.armed?S.tracks[P.id]:null, near=S.tracks[P.id]||S.tracks[rec[0]], glow=near&&near.art||'';
+  const g=$('#waveGlow'); if(g.dataset.a!==glow){ g.dataset.a=glow; g.style.backgroundImage=glow?`url("${glow}")`:'' }
+  const ka=S.sources.filter(s=>s.region==='kz'&&s.art).slice(0,5).map(s=>s.art), kk=ka.join(); if($('#kzStrips').dataset.a!==kk){ $('#kzStrips').dataset.a=kk; $('#kzStrips').innerHTML=strips(ka) }
   $('#waveHero').classList.toggle('playing',mainW&&P.playing);
-  $('#waveSub').innerHTML=mainW&&P.id&&!P.armed?`сейчас несёт<span class="bars"><i></i><i></i><i></i></span>`:'подстроится под твои лайки и скипы';
+  $('#waveSub').textContent=cm&&cm.title?parse(cm).title+(parse(cm).artist?', '+parse(cm).artist:''):'подстроится под твои лайки и скипы';
   $('#waveBtn').innerHTML=ic(mainW&&P.playing?'pause':'play',true);
 }
 let collSeg='likes';
@@ -1318,6 +1367,63 @@ function wordTick(line,nextLine,el,pos){
 }
 
 /* ---------- player open/close + drag ---------- */
+/* ---------- living chrome thorns around the wave button ---------- */
+(()=>{
+  const c=$('#orb'); let gl=null; try{ gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'}) }catch(e){}
+  if(!gl) return;
+  const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const FS=`precision highp float;uniform vec2 r;uniform float t,ph,e;
+  float h1(float n){return fract(sin(n*127.1)*43758.5453);}
+  float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+  float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+  float sd(vec2 p){
+    float l=length(p); p+=.03*(vec2(ns(p*3.+t*.25),ns(p*3.-t*.21+7.))-.5);
+    float d=abs(l-.30)-.085;
+    float w=(l-.3)*.85; p=mat2(cos(w),-sin(w),sin(w),cos(w))*p;
+    for(int i=0;i<11;i++){ float f=float(i);
+      float a=ph+f*.5712+(h1(f+3.)-.5)*.34;
+      float L=.50+.30*h1(f*1.7+1.)+.035*sin(t*.7+f*2.1)+e*.13*ns(vec2(t*2.6,f*9.));
+      vec2 u=vec2(cos(a),sin(a)); float x=dot(p,u), y=abs(dot(p,vec2(-u.y,u.x)));
+      float q=clamp((x-.24)/(L-.24),0.,1.);
+      float wd=.088*pow(1.-q,1.5);
+      float s=max(y-wd, max(.2-x,x-L)); d=smin(d,s*.92,.075);
+    } return d; }
+  float ht(float d){d=clamp(-d/.085,0.,1.);return .085*sqrt(1.-(1.-d)*(1.-d));}
+  void main(){
+    vec2 p=(gl_FragCoord.xy*2.-r)/r.y; float d=sd(p); if(d>.03){gl_FragColor=vec4(0.);return;}
+    float E=.006; float a=sd(p+vec2(E,0.)),b=sd(p-vec2(E,0.)),c=sd(p+vec2(0.,E)),g=sd(p-vec2(0.,E));
+    float gr=max(length(vec2(a-b,c-g))/(2.*E),.5), px=1.6/r.y, al=1.-smoothstep(-px,px,d/gr);
+    if(al<=0.){gl_FragColor=vec4(0.);return;}
+    float hx=ht(a)-ht(b), hy=ht(c)-ht(g);
+    vec3 n=normalize(vec3(-hx/(2.*E),-hy/(2.*E),.85));
+    float u=n.y*.62+n.x*.22+.16*(ns(n.xy*2.4+p*1.6+t*.12)-.5)*2.;
+    float sky=mix(.62,1.,smoothstep(.02,.42,u))-.34*smoothstep(.5,.78,u);
+    float gnd=mix(.05,.5,smoothstep(-.12,-.75,u));
+    float v=mix(gnd,sky,smoothstep(-.035,.035,u));
+    v+=.55*pow(max(dot(n,normalize(vec3(-.45,.7,.6))),0.),26.);
+    v*=mix(.72,1.05,smoothstep(1.,.3,length(p)));
+    vec3 col=v*vec3(.97,.985,1.02); gl_FragColor=vec4(min(col,1.)*al,al);
+  }`;
+  const mk=(k,src)=>{const s=gl.createShader(k); gl.shaderSource(s,src); gl.compileShader(s); return s};
+  const pr=gl.createProgram(); gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ c.remove(); return }
+  gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr,0,'a'); gl.linkProgram(pr); gl.useProgram(pr); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const U={}; ['r','t','ph','e'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  const still=matchMedia('(prefers-reduced-motion:reduce)'); let t=8,ph=.4,e=0,last=0,lost=false;
+  c.addEventListener('webglcontextlost',()=>{lost=true; c.style.display='none'});
+  const seen=()=>!document.hidden&&$('#v-home').classList.contains('on')&&!$('#player').classList.contains('open')&&c.getBoundingClientRect().bottom>0;
+  function draw(){ const w=Math.min(760,Math.round(c.clientWidth*Math.min(2,devicePixelRatio||1))); if(!w) return; if(c.width!==w){c.width=c.height=w; gl.viewport(0,0,w,w)}
+    gl.uniform2f(U.r,w,w); gl.uniform1f(U.t,t); gl.uniform1f(U.ph,ph); gl.uniform1f(U.e,e); gl.drawArrays(gl.TRIANGLES,0,3) }
+  function loop(now){ if(lost) return;
+    if(!seen()||still.matches){ if(seen()) draw(); last=0; return void setTimeout(()=>requestAnimationFrame(loop),400) }
+    if(now-last>30){ const dt=last?Math.min(.06,(now-last)/1000):.03; last=now; const on=P.playing&&isWave()&&!P.waveRegion?1:0;
+      e+=(on-e)*Math.min(1,dt*2.5); t+=dt*(.6+e*.9); ph+=dt*(.035+e*.10); draw() }
+    requestAnimationFrame(loop) }
+  requestAnimationFrame(loop);
+})();
+
 function openPlayer(){ $('#player').classList.add('open'); $('#player').setAttribute('aria-hidden','false'); progW=0; }
 function closePlayer(){ const pl=$('#player'); pl.classList.remove('open'); pl.style.transform=''; pl.setAttribute('aria-hidden','true') }
 (()=>{ const pl=$('#player'), h=$('#pHead'); let y0=null,dy=0;
