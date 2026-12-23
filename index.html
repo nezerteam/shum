@@ -755,7 +755,7 @@ let applyingRemote=false;
 function saveLC(){const k=Object.keys(LC); if(k.length>80) k.slice(0,k.length-80).forEach(x=>delete LC[x]); try{localStorage.setItem(LKEY,JSON.stringify(LC))}catch(e){}}
 
 /* ---------- built-in catalogue: one ready file, so all the music is there at once ---------- */
-const CATV='2'; let catReady=false; const CAT=new Map();   // list url -> {all, ids, art}
+const CATV='3'; let catReady=false; const CAT=new Map();   // list url -> {all, ids, art}
 async function loadCatalog(){
   const url='catalog.json?v='+CATV; let j=null;
   try{ const c=await caches.open('nefshum-cat'); let r=await c.match(url);
@@ -768,9 +768,10 @@ function readCatalog(j){
   const ids=j.t.map(r=>{ const id=String(r[0]), had=S.tracks[id];
     const m=r.length<2?{id,dur:1000}:{id,title:r[1],user:j.u[r[2]],art:r[3]?'https://i1.sndcdn.com/'+r[3].replace('~','-t500x500.jpg'):'',url:'https://soundcloud.com/'+r[4],dur:r[5]*1000,plays:r[6]};
     S.tracks[id]=had&&had.title?Object.assign(m,had):m; return id });
-  j.s.forEach(([u,ix])=>{ const url='https://soundcloud.com/'+u, all=ix.map(i=>ids[i]), ok=all.filter(i=>!isJunk(S.tracks[i]));
+  j.s.forEach(([u,ix,extra])=>{ const url='https://soundcloud.com/'+u, all=ix.map(i=>ids[i]), ok=all.filter(i=>!isJunk(S.tracks[i]));
+    if(extra) extra.forEach(i=>ok.push(ids[i]));   // the artist's songs that other people uploaded
     if(srcKind(url)==='user') ok.sort((a,b)=>(S.tracks[b].plays||0)-(S.tracks[a].plays||0));   // an artist's page starts with the hits
-    CAT.set(url,{all,ids:ok,art:(ok.map(i=>S.tracks[i]).find(m=>m.art)||{}).art||''}) });
+    CAT.set(url,{all,ids:ok,extra:!!extra,art:(ok.map(i=>S.tracks[i]).find(m=>m.art)||{}).art||''}) });
   fillStarters();
 }
 function fillStarters(){ S.sources.forEach(x=>{ const y=x.starter&&CAT.get(x.url); if(y) Object.assign(x,{all:y.all,ids:y.ids.slice(),art:y.art,status:'ok'}) }) }
@@ -1591,7 +1592,7 @@ document.addEventListener('click',e=>{
     case 'playIn': { const sk=ctx&&ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null, at=sk?setIds(sk.url).indexOf(id):-1;
       if(sk&&sk.kind!=='track'&&at>=0&&(sk.kind==='set'||at<18)){ playSet(sk.url,at,sk.title,false); break }   // SoundCloud opens a profile only on its first page
       const ids=ctxIds(ctx); const k=Math.max(0,ids.indexOf(id)); playList(ids.length?ids:[id],k,ctxName(ctx)); break }
-    case 'playCtx': { const sk=ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null; if(sk&&sk.kind!=='track'){ const all=setIds(sk.url), j=all.findIndex(i=>!isJunk(S.tracks[i])); playSet(sk.url,Math.max(0,j),sk.title); openPlayer(); break }
+    case 'playCtx': { const sk=ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null; if(sk&&sk.kind!=='track'&&!(CAT.get(sk.url)||{}).extra){ const all=setIds(sk.url), j=all.findIndex(i=>!isJunk(S.tracks[i])); playSet(sk.url,Math.max(0,j),sk.title); openPlayer(); break }
       playList(ctxIds(ctx),0,ctxName(ctx)); openPlayer(); break }
     case 'artistWave': closeSheet(); startArtistWave(b.dataset.name); break;
     case 'morePl': plLimit+=150; renderPl(); break;
