@@ -375,11 +375,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .btn.red{background:var(--chrome);color:var(--ink)}
 .seg button{border:1px solid var(--bone-faint)}
 .field{border:1px solid var(--bone-faint)}
-.ll.cur{background-image:none;color:rgba(235,235,231,.34)}
-.ll .w{display:inline-block;transition:color .25s,transform .25s var(--ease),text-shadow .25s}
-.ll.cur .w.on{color:var(--bone)}
-.ll.cur .w.now{color:transparent;background-image:linear-gradient(90deg,#fff calc(var(--p,0)*118% - 18%),rgba(235,235,231,.34) calc(var(--p,0)*118%));-webkit-background-clip:text;background-clip:text;transform:translateY(-2px);text-shadow:none}
-.ll.cur .w.on,.ll.cur .w.now{filter:drop-shadow(0 0 10px rgba(255,255,255,.18))}
+/* lyrics light up line by line: only opacity and transform move, so it stays smooth on a phone */
+.lyr .ll,.lyr .ll.past,.lyr .ll.cur{color:#fff;background-image:none;filter:none;transform-origin:left center;transition:opacity .85s cubic-bezier(.4,0,.2,1),transform .85s cubic-bezier(.4,0,.2,1)}
+.lyr .ll{opacity:.3;transform:scale(1)}
+.lyr .ll.past{opacity:.38}
+.lyr .ll.soon{opacity:.5}
+.lyr .ll.cur{opacity:1;transform:scale(1.045)}
+.lyr-in{transition:transform .95s cubic-bezier(.4,0,.2,1)}
 .lyr .ll{font-family:var(--ui)}
 .noart{font-family:var(--logo)}
 
@@ -435,7 +437,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .p-artist{color:rgba(235,235,231,.75)}
 .ctrl{background:rgba(255,255,255,.08);border-radius:999px;height:76px;padding:0 16px}
 .ctrl .ib svg{fill:currentColor}
-.ll{color:rgba(255,255,255,.34)}.ll.past{color:rgba(255,255,255,.44)}
 .ll{font-size:29px}
 /* nudge the lyrics when they run ahead or behind */
 .lyr-credit{align-items:center;justify-content:space-between;gap:10px;padding:6px 0 0;min-height:42px;font-size:11px}
@@ -1447,12 +1448,12 @@ function renderLyr(){
   if(L.state==='none'){box.innerHTML=msg('Текста не нашлось','В открытой базе LRCLIB его нет. Часто так бывает с треками, которые есть только на SoundCloud.');return}
   if(L.state==='err'){box.innerHTML=msg('Текст не загрузился','Проверь интернет. Попробую снова, когда переключишь трек.');return}
   if(L.synced&&L.synced.length){
-    box.innerHTML=L.synced.map((l,i)=>`<button class="ll${l.text?'':' gap'}" data-act="seekLine" data-t="${l.t}">${l.text?l.text.split(' ').map(w=>`<span class="w">${esc(w)}</span>`).join(' '):'• • •'}</button>`).join('')+'<div style="height:50vh"></div>';
+    box.innerHTML=L.synced.map((l,i)=>`<button class="ll${l.text?'':' gap'}" data-act="seekLine" data-t="${l.t}">${l.text?esc(l.text):'• • •'}</button>`).join('')+'<div style="height:50vh"></div>';
   } else if(L.plain){ box.innerHTML=`<div class="lyr-plain">${esc(L.plain)}<div class="dim" style="font-size:11px;margin-top:20px">текст без синхронизации</div></div>` }
   else box.innerHTML=msg('Текста не нашлось');
 }
 const isDesk=()=>matchMedia('(min-width:900px)').matches;
-const LYR_LAG=250; // sound reaches the ear a little after the player reports it
+const LYR_LAG=60; // the line fades in over .85 s, so it starts right with the voice
 function lyrOff(){ return (S.lyrOff&&S.lyrOff[P.id])||0 }
 function shiftLyr(d){ if(!P.id) return; const o=S.lyrOff||(S.lyrOff={}), v=Math.max(-20000,Math.min(20000,lyrOff()+d)); if(v) o[P.id]=v; else delete o[P.id]; save(); paintLyrOff() }
 function paintLyrOff(){ const v=lyrOff(); $('#lyrFix').hidden=!(L.state==='ok'&&L.synced&&L.synced.length); $('#lyrVal').textContent=v?(v>0?'+':'−')+String(Math.abs(v)/1000).replace('.',',')+' с':'' }
@@ -1461,27 +1462,10 @@ function lyrTick(pos){
   pos-=LYR_LAG+lyrOff();
   const ls=L.synced; let i=-1; for(let k=0;k<ls.length;k++){ if(ls[k].t<=pos) i=k; else break }
   const els=$('#lyrIn').children;
-  if(i!==lyrIdx){ for(let k=0;k<ls.length;k++){ const e=els[k]; e.classList.toggle('cur',k===i); e.classList.toggle('past',k<i) }
+  if(i!==lyrIdx){ for(let k=0;k<ls.length;k++){ const e=els[k]; e.classList.toggle('cur',k===i); e.classList.toggle('past',k<i); e.classList.toggle('soon',k===i+1) }
     lyrIdx=i; const e=els[Math.max(0,i)]; const box=$('#lyr');
     if(e){ const y=e.offsetTop+e.offsetHeight/2-box.clientHeight*.3; $('#lyrIn').style.transform=`translateY(${-Math.max(0,y)}px)` } }
-  if(i>=0) wordTick(ls[i],ls[i+1],els[i],pos);
 }
-// word-by-word: real word times when the lyrics have them, otherwise spread the line's time by word length
-function wordTick(line,nextLine,el,pos){
-  const ws=el.querySelectorAll('.w'); if(!ws.length) return;
-  if(!line._wt){ const t0=line.t, t1=nextLine?nextLine.t:t0+4000, sing=Math.max(500,Math.min(t1-t0,12000)*.95);
-    let times=null;
-    if(line.wt&&line.wt.length===ws.length){ times=[]; let last=t0; line.wt.forEach((x,k)=>{ last=x.t!=null?x.t:last; times.push(last) });
-      for(let k=0;k<times.length;k++){ if(k&&line.wt[k].t==null){ let n=k; while(n<times.length&&line.wt[n].t==null) n++; const end=n<times.length?times[n]:t0+sing, start=times[k-1], span=(end-start)/(n-k+1); for(let q=k;q<n;q++) times[q]=start+span*(q-k+1); k=n-1 } } }
-    if(!times){ const len=[...ws].map(w=>w.textContent.length+1), tot=len.reduce((a,b)=>a+b,0); times=[]; let acc=t0; len.forEach(n=>{ times.push(acc); acc+=sing*n/tot }) }
-    const ends=times.map((t,k)=>k<times.length-1?times[k+1]:t0+sing);
-    line._wt={times,ends};
-  }
-  const {times,ends}=line._wt;
-  ws.forEach((w,k)=>{ const st=pos<times[k]?0:pos>=ends[k]?2:1; if(w._st!==st){ w._st=st; w.classList.toggle('on',st===2); w.classList.toggle('now',st===1) }
-    if(st===1) w.style.setProperty('--p',Math.min(1,(pos-times[k])/Math.max(120,ends[k]-times[k])).toFixed(3)) });
-}
-
 /* ---------- player open/close + drag ---------- */
 let appHidden=false;   // the Android app keeps the page awake in the background and says so here
 /* ---------- living chrome thorns around the wave button ---------- */
