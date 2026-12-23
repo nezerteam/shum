@@ -722,6 +722,12 @@ function bindPlayer(k){
     if(P.mode==='set'){ clearTimeout(setEndT); w.getCurrentSound(snd=>{ const m=merge(norm(snd)); if(!m) return;
         const ids=setIds(P.setUrl), ix=ids.indexOf(m.id); if(ix>=0) P.setIdx=ix;
         const picked=P.userPicked; P.userPicked=false;
+        const ours=P.randJump===m.id; P.randJump=null;
+        const byItself=!picked&&!ours&&m.id!==P.id&&P.id;
+        if(byItself&&shuffleOn()&&ids.length>3&&autoSkipRun<3){
+          const j=randomSetIndex(ids,ix);
+          if(j>=0&&ids[j]!==m.id){ autoSkipRun++; P.randJump=ids[j]; dbg('set: random jump #'+ix+' -> #'+j); ourSeek=Date.now(); w.skip(j);
+            setTimeout(()=>{ if(!P.playing&&W===w){ dbg('random jump: play'); w.play() } },2500); return } }
         const repeat=P.waveSet&&!picked&&m.title&&recentArtists(3,m.id===S.recent[0]).has(akey(m.id));
         if((isJunk(m)||repeat)&&m.dur&&ids.length&&ix<ids.length-1&&autoSkipRun<7){ autoSkipRun++; dbg('set: skip '+(repeat?'repeated artist':'junk')+' by seeking'); ourSeek=Date.now(); w.seekTo(Math.max(0,m.dur-400)); }
         else autoSkipRun=0;
@@ -745,6 +751,19 @@ let preT=null, nextHitOn=false, nextHitId=null;
 const isWave=()=>P.mode==='wave'||(P.mode==='set'&&!!P.waveSet);
 function recentArtists(n,skipFirst){ const out=new Set(); for(const id of S.recent.slice(skipFirst?1:0)){ if(out.size>=n) break; const m=S.tracks[id]; if(m&&m.title) out.add(akey(id)) } return out }
 let autoSkipRun=0;
+const shuffleOn=()=>(P.mode==='set'&&P.waveSet)||P.mode==='wave'||!!S.shuffle;
+// a random good position in a list: no previews, nothing played lately, no artist from the last songs
+function randomSetIndex(ids,curIx){
+  const ra=recentArtists(4), rec=new Set(S.recent.slice(0,30));
+  const ok=j=>j!==curIx&&!isJunk(S.tracks[ids[j]]);
+  let cand=[]; ids.forEach((t,j)=>{ if(ok(j)&&!rec.has(t)&&!ra.has(akey(t))) cand.push(j) });
+  if(!cand.length) ids.forEach((t,j)=>{ if(ok(j)&&!ra.has(akey(t))) cand.push(j) });
+  if(!cand.length) ids.forEach((t,j)=>{ if(ok(j)) cand.push(j) });
+  if(!cand.length) return -1;
+  const roomy=cand.filter(j=>j<ids.length-3); if(roomy.length>3) cand=roomy;   // leave room after it
+  const w=cand.map(j=>Math.sqrt(trackWeight(ids[j])||.01)); let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let k=0;k<cand.length;k++){ r-=w[k]; if(r<=0) return cand[k] } return cand[cand.length-1];
+}
 function setRegion(url){ const s1=S.sources.find(x=>x.url===url); if(s1) return s1.region||null; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.region||null):null }
 function setIds(url){ // full SoundCloud order, previews included, so positions match SoundCloud's
   const s1=S.sources.find(x=>x.url===url&&x.kind!=='track'); if(s1) return s1.all||s1.ids; const s2=(S.stationSets||[]).find(x=>x.url===url); return s2?(s2.all||s2.ids):[] }
@@ -757,7 +776,8 @@ function loadSetInto(k,url,j,auto,cb){
 }
 function setNext(){ // the track to play after the current one
   const ids=setIds(P.setUrl); let i=ids.indexOf(P.id); if(i<0) i=P.setIdx==null?-1:P.setIdx;
-  if(!P.waveSet){ for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null }
+  if(!P.waveSet){ if(S.shuffle){ const j=randomSetIndex(ids,i); return j>=0?{url:P.setUrl,j}:null }
+    for(let j=i+1;j<ids.length;j++){ if(!isJunk(S.tracks[ids[j]])) return {url:P.setUrl,j} } return null }
   const ra=recentArtists(4), rec=new Set(S.recent.slice(0,30));
   if(Math.random()<.45){ const o=pickWaveSet(P.waveRegion); if(o&&o.j>=0) return o }   // often jump to another list
   let cand=[]; ids.forEach((t,j)=>{ if(j!==i&&!isJunk(S.tracks[t])&&!ra.has(akey(t))&&!rec.has(t)) cand.push(j) });
@@ -927,11 +947,12 @@ function positionHit(){
 }
 function playList(ids,start,from){
   ids=ids.filter(Boolean); if(!ids.length) return;
+  if(S.shuffle&&ids.length>2){ const first=ids[Math.max(0,start|0)]; const rest=ids.filter(x=>x!==first); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} ids=[first,...rest]; start=0 }
   P.mode='list'; P.queue=ids.slice(); P.idx=Math.max(0,start|0); playId(P.queue[P.idx],{from}); paintModes();
 }
 function next(auto){
   if(!auto) userAct=Date.now();
-  if(P.mode==='set'&&W){ dbg('set next'); W.next(); return }
+  if(P.mode==='set'&&W){ if(shuffleOn()){ const ids=setIds(P.setUrl), j=randomSetIndex(ids,ids.indexOf(P.id)); if(j>=0){ dbg('set next random #'+j); P.userPicked=true; W.skip(j); return } } dbg('set next'); W.next(); return }
   if(P.id&&P.mode==='wave'&&P.skipPenalty&&!auto&&P.pos<30000) bump(P.id,-1.5);
   if(P.mode==='wave'){ const id=nextCandidate(); P.nextId=null; if(!id){toast('Волне не из чего выбирать. Добавь плейлист в поиске.');return}
     P.queue=P.queue.slice(0,P.idx+1); P.queue.push(id); P.idx=P.queue.length-1; playId(id); maybeStation(); return }
@@ -1193,7 +1214,7 @@ function paintPlay(){ androidState();
   const pl=P.playing||P.switching; $('#dkPlay').innerHTML=ic(pl?'pause':'play',true); $('#pPlay').innerHTML=ic(pl?'pause':'play',true); $('#miniPlay').innerHTML=ic(pl?'pause':'play',true);
   renderHome();
 }
-function paintModes(){ $('#bWave').classList.toggle('on',isWave()); renderHome(); paintTrack() }
+function paintModes(){ $('#bWave').classList.toggle('on',isWave()); $('#bShuf').classList.toggle('on',isWave()||!!S.shuffle); renderHome(); paintTrack() }
 
 /* wavy progress */
 let progW=0;
@@ -1350,8 +1371,12 @@ document.addEventListener('click',e=>{
     case 'addTo': addToSheet(P.id); break;
     case 'lyrics': { const on=$('#player').classList.toggle('lyrics'); b.classList.toggle('on',on); $('#pScroll').scrollTop=0; lyrIdx=-2; break }
     case 'seekLine': if(W){const t=+b.dataset.t; ourSeek=Date.now(); W.seekTo(t); P.pos=t; P.at=performance.now(); if(!P.playing) W.play()} break;
-    case 'shuffle': { if(P.mode==='set'&&W){ W.getSounds(l=>{ if(l&&l.length) W.skip(Math.random()*l.length|0) }); break }
-      if(P.mode==='wave'){toast('Волна и так перемешана.');break} const rest=P.queue.slice(P.idx+1); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} P.queue=P.queue.slice(0,P.idx+1).concat(rest); toast('Очередь перемешана.'); break }
+    case 'shuffle': {
+      if(isWave()){ toast('В волне треки всегда в случайном порядке.'); break }
+      S.shuffle=!S.shuffle; save(); paintModes();
+      if(S.shuffle&&P.mode==='list'){ const rest=P.queue.slice(P.idx+1); for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]} P.queue=P.queue.slice(0,P.idx+1).concat(rest) }
+      if(P.mode==='set'){ PL[1-act].id=null; P.setNextKey=null; clearTimeout(preT); preT=setTimeout(preloadNext,300) }
+      toast(S.shuffle?'Перемешивание включено: треки пойдут в случайном порядке.':'Перемешивание выключено: треки пойдут по порядку.'); break }
     case 'playIn': { const sk=ctx&&ctx.startsWith('src:')?S.sources[+ctx.slice(4)]:null;
       if(sk&&sk.kind!=='track'){ const all=sk.ids; playSet(sk.url,Math.max(0,all.indexOf(id)),sk.title,false); break }
       const ids=ctxIds(ctx); const k=Math.max(0,ids.indexOf(id)); playList(ids.length?ids:[id],k,ctxName(ctx)); break }
@@ -1468,7 +1493,7 @@ function paintAcct(){
   $('#acctLbl').textContent=user?'Аккаунт':'Войти';
   const st=$('#acctSt'); st.className='st'+(user?(syncState==='busy'?' busy':syncState==='err'?' err':' ok'):'');
 }
-const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent','seeded','mood'];
+const SYNC_KEYS=['tracks','likes','playlists','sources','station','score','recent','seeded','mood','shuffle'];
 const snapshot=()=>{const o={}; SYNC_KEYS.forEach(k=>o[k]=S[k]); return o};
 function uniq(a){return [...new Set(a)]}
 function mergeData(loc,rem){ // union of both sides, used only when both changed
