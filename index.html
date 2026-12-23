@@ -878,9 +878,11 @@ function nextCandidate(){
   if(P.mode==='wave'){ if(!P.nextId||P.nextId===P.id) P.nextId=pickWave(); return P.nextId }
   return P.queue[P.idx+1]||null;
 }
+let junkRun=0;
 function preloadNext(){
   if(P.mode==='set'){ const n=setNext(), k=1-act; if(!n||!hasSC()) return; const key=setKey(n.url,n.j); P.setNextKey=key;
-    if(PL[k].id===key&&(PL[k].ready||PL[k].pending)) return; dbg('preload set #'+n.j); loadSetInto(k,n.url,n.j,false); return }
+    if(PL[k].id===key&&(PL[k].ready||PL[k].pending)) return; dbg('preload set #'+n.j);
+    loadSetInto(k,n.url,n.j,false,()=>PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)&&k!==act&&PL[k].id===key&&(junkRun=(junkRun||0)+1)<4){ PL[k].id=null; P.setNextKey=null; setTimeout(preloadNext,300) } else junkRun=0 })); return }
   const id=nextCandidate(), k=1-act; if(!id||!hasSC()) return;
   if(PL[k].id===String(id)&&(PL[k].ready||PL[k].pending)) return;
   dbg('preload '+id); loadInto(k,id,false,()=>{ PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&isJunk(m)){ dropTrack(m.id); PL[k].id=null; if(P.nextId===m.id) P.nextId=null; setTimeout(preloadNext,300); return } }) });
@@ -984,7 +986,7 @@ function armWave(){
   const ws=pickWaveSet(); if(rearm&&(!ws||isSoloList(ws.url))) return;
   if(rearm) dbg('re-arm wave with a mixed list');
   if(ws&&ws.j>=0){ const ids=setIds(ws.url); P.mode='set'; P.waveSet=true; P.setUrl=ws.url; P.setIdx=ws.j; P.setNextKey=null; P.id=ids[ws.j]; P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
-    loadSetInto(act,ws.url,ws.j,false); W=PL[act].W; paintTrack(); paintPlay(); paintModes(); return }
+    { const k=act; loadSetInto(k,ws.url,ws.j,false,()=>PL[k].W.getCurrentSound(s=>{ const m=merge(norm(s)); if(m&&P.armed&&m.id===P.id) paintTrack() })) } W=PL[act].W; paintTrack(); paintPlay(); paintModes(); return }
   const id=pickWave(); if(!id) return;
   P.mode='wave'; P.queue=[id]; P.idx=0; P.id=String(id); P.armed=true; P.from='Моя волна'; P.pos=0; P.dur=(S.tracks[P.id]||{}).dur||0;
   loadInto(act,P.id,false); W=PL[act].W; paintTrack(); paintPlay(); paintModes();
